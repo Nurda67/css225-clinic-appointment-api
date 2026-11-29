@@ -8,6 +8,8 @@ import {renderCertificates, renderReplacements, renderReviews} from "./administr
 const navigation = document.querySelector("#navigation");
 const screen = document.querySelector("#screen");
 const accountActions = document.querySelector("#account-actions");
+const workspace = document.querySelector(".workspace");
+const sidebar = document.querySelector(".sidebar");
 
 const pages = {
     directory: {label: "Find a Doctor", render: renderDirectory},
@@ -96,6 +98,8 @@ function paintNavigation() {
 }
 
 function paintAccount() {
+    workspace.classList.toggle("guest", !user);
+    sidebar.hidden = !user;
     accountActions.replaceChildren();
     if (user) {
         accountActions.append(
@@ -114,9 +118,20 @@ async function showPage(key, moveFocus = true) {
     paintNavigation();
     const title = element("h1", pages[key].label);
     title.id = "page-title";
-    const header = element("header", "", "page-header");
-    header.append(title);
-    if (key !== "directory") header.append(button("Refresh", () => showPage(key, false)));
+    const header = element("header", "", key === "directory" ? "directory-hero" : "page-header");
+    if (key === "directory") {
+        const intro = element("div", "", "directory-intro");
+        title.replaceChildren("Find a ", element("em", "Doctor"));
+        intro.append(title, element("p", "Check available times and book your next appointment online."));
+        const photo = element("img", "", "directory-photo");
+        photo.src = "/clinic-assets/clinic-consultation.webp";
+        photo.alt = "";
+        photo.width = 1200;
+        photo.height = 800;
+        header.append(intro, photo);
+    } else {
+        header.append(title, button("Refresh", () => showPage(key, false)));
+    }
     const body = element("div", "", "screen-body");
     body.setAttribute("aria-busy", "true");
     body.append(empty("Loading…"));
@@ -300,13 +315,23 @@ async function renderDirectory(body) {
     const reviews = await Promise.allSettled(doctors.map((doctor) => request(`/doctors/${doctor.id}/reviews`)));
     const search = field({name: "doctor-search", label: "Search by Name or Specialty", type: "search", required: false});
     search.wrapper.classList.add("search-field");
-    const grid = element("div", "", "grid");
+    search.input.placeholder = "e.g. Cardiology…";
+    search.input.autocomplete = "off";
+    const count = element("p", "", "directory-count");
+    count.setAttribute("role", "status");
+    const heading = element("div", "", "directory-heading");
+    heading.append(element("h2", "Doctor Directory"), count);
+    const toolbar = element("div", "", "directory-toolbar");
+    toolbar.append(heading, search.wrapper);
+    const grid = element("div", "", "grid doctor-grid");
 
     function paintCards() {
         const query = search.input.value.trim().toLowerCase();
         grid.replaceChildren();
+        let matches = 0;
         doctors.forEach((doctor, index) => {
             if (!`${doctor.name} ${doctor.specialty_name}`.toLowerCase().includes(query)) return;
+            matches += 1;
             const summary = reviews[index].status === "fulfilled" ? reviews[index].value : null;
             const card = element("article", "", "card doctor-card");
             const profile = element("div", "", "doctor-info");
@@ -320,16 +345,17 @@ async function renderDirectory(body) {
                 doctorId: doctor.id, title: "Availability", actionLabel: "Book Appointment",
                 path: user?.role === "patient" ? "/appointments" : null,
                 allowWaitlist: user?.role === "patient", success: "Appointment booked.",
-            }), "primary"));
+            }), "availability-button"));
             if (summary?.review_count) actions.append(button("Read Reviews", () => showDoctorReviews(doctor, summary)));
-            card.append(profile, element("p", ratingLabel(summary), "rating"), actions);
+            card.append(profile, element("p", ratingLabel(summary), summary?.review_count ? "rating" : "muted"), actions);
             grid.append(card);
         });
-        if (!grid.childElementCount) grid.append(empty(query ? "No doctors match your search." : "No doctors are available."));
+        count.textContent = `${matches} ${matches === 1 ? "doctor" : "doctors"}`;
+        if (matches === 0) grid.append(empty(query ? "No doctors match your search." : "No doctors are available."));
     }
 
     search.input.addEventListener("input", paintCards);
-    body.replaceChildren(search.wrapper, grid);
+    body.replaceChildren(toolbar, grid);
     paintCards();
 }
 
