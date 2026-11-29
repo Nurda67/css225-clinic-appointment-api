@@ -24,30 +24,28 @@ def join_waitlist(session: Session, patient_id: int, doctor_id: int, day: date) 
     day_off = session.get(DayOff, (doctor_id, day), populate_existing=True)
     if schedule is None or day_off is not None:
         raise DomainError(409, "doctor_unavailable", "The doctor does not work on this date.")
-    if not any(start > current_time for start, _ in schedule_slots(schedule, day)):
+    has_future_time = any(slot_start > current_time for slot_start, _ in schedule_slots(schedule, day))
+    if not has_future_time:
         raise DomainError(409, "no_future_slots", "There are no future times on this date.")
 
-    session.execute(
-        update(WaitlistEntry)
-        .where(
-            WaitlistEntry.patient_id == patient_id,
-            WaitlistEntry.doctor_id == doctor_id,
-            WaitlistEntry.day == day,
-            WaitlistEntry.status == "offered",
-            WaitlistEntry.offered_start <= current_time,
-        )
-        .values(status="expired")
+    # A patient can wait for this doctor and date only once at a time.
+    active_entry_query = select(WaitlistEntry).where(
+        WaitlistEntry.patient_id == patient_id,
+        WaitlistEntry.doctor_id == doctor_id,
+        WaitlistEntry.day == day,
+        WaitlistEntry.status.in_(("waiting", "offered")),
     )
-    existing = session.scalar(
-        select(WaitlistEntry.id).where(
-            WaitlistEntry.patient_id == patient_id,
-            WaitlistEntry.doctor_id == doctor_id,
-            WaitlistEntry.day == day,
-            WaitlistEntry.status.in_(("waiting", "offered")),
+    active_entry = session.scalar(active_entry_query)
+    if active_entry is not None:
+        offer_expired = (
+            active_entry.status == "offered"
+            and active_entry.offered_start is not None
+            and active_entry.offered_start <= current_time
         )
-    )
-    if existing is not None:
-        raise DomainError(409, "already_waiting", "You already joined this waitlist.")
+        if not offer_expired:
+            raise DomainError(409, "already_waiting", "You already joined this waitlist.")
+        active_entry.status = "expired"
+        session.flush()  # Expire the old entry before inserting a new one.
 
     entry = WaitlistEntry(
         patient_id=patient_id,
@@ -80,59 +78,58 @@ def get_patient_entry(session: Session, patient_id: int, entry_id: int) -> Waitl
 
 
 def offer_released_slot(
-    session: Session, doctor_id: int, patient_id: int, starts_at: datetime, ends_at: datetime
+    session: Session, doctor_id: int, previous_patient_id: int, starts_at: datetime, ends_at: datetime
 ) -> None:
-    # The caller has already updated the appointment while holding the doctor's lock.
+    # At this point the cancellation or move is saved, and the doctor's schedule is locked.
     start = starts_at.astimezone(CLINIC_TZ)
+    day = start.date()
     if start <= now(session) or not get_doctor(session, doctor_id).is_active:
         return
-    if (start, ends_at) not in available_slots(session, doctor_id, start.date()):
+
+    released_time = (start, ends_at)
+    if released_time not in available_slots(session, doctor_id, day):
         return
 
-    overlap = (
-        select(Appointment.id)
-        .where(
-            Appointment.patient_id == WaitlistEntry.patient_id,
-            Appointment.status != AppointmentStatus.CANCELLED,
-            Appointment.starts_at < ends_at,
-            Appointment.ends_at > start,
-        )
-        .exists()
+    # An appointment overlaps when it starts before this slot ends and ends after it starts.
+    # A visit starting at 09:30 can follow one that ends at 09:30.
+    patients_already_booked = select(Appointment.patient_id).where(
+        Appointment.status != AppointmentStatus.CANCELLED,
+        Appointment.starts_at < ends_at,
+        Appointment.ends_at > start,
     )
-    query = (
-        select(WaitlistEntry)
+    waiting_for_this_day = select(WaitlistEntry).where(
+        WaitlistEntry.doctor_id == doctor_id,
+        WaitlistEntry.day == day,
+        WaitlistEntry.status == "waiting",
+    )
+    # Skip the patient who released the time and anyone already booked during it.
+    eligible_patients = waiting_for_this_day.where(
+        WaitlistEntry.patient_id != previous_patient_id,
+        WaitlistEntry.patient_id.not_in(patients_already_booked),
+    )
+    # Sort by when each patient joined. Use the ID to break a tie.
+    first_in_line = eligible_patients.order_by(WaitlistEntry.created_at, WaitlistEntry.id)
+    next_entry = session.scalar(first_in_line.limit(1).with_for_update())
+    if next_entry is None:
+        return
+
+    # Save the offer so the patient can accept it from their notification.
+    next_entry.offered_start = start
+    next_entry.status = "offered"
+    message = f"A time opened on {day} at {start:%H:%M} clinic time."
+    notify(session, next_entry.patient_id, "waitlist_offer", message, next_entry.id)
+
+
+def expire_slot_offers(session: Session, doctor_id: int, starts_at: datetime) -> None:
+    session.execute(
+        update(WaitlistEntry)
         .where(
             WaitlistEntry.doctor_id == doctor_id,
-            WaitlistEntry.day == start.date(),
-            WaitlistEntry.patient_id != patient_id,
-            WaitlistEntry.status == "waiting",
-            ~overlap,
+            WaitlistEntry.offered_start == starts_at,
+            WaitlistEntry.status == "offered",
         )
-        .order_by(WaitlistEntry.created_at, WaitlistEntry.id)
-        .limit(1)
-        .with_for_update()
+        .values(status="expired")
     )
-    entry = session.scalar(query)
-    if entry is None:
-        return
-
-    entry.offered_start = start
-    entry.status = "offered"
-    message = f"A time opened on {start.date()} at {start:%H:%M} clinic time."
-    notify(session, entry.patient_id, "waitlist_offer", message, entry.id)
-
-
-def expire_slot_offers(
-    session: Session, doctor_id: int, starts_at: datetime, *, accepted_entry_id: int | None = None
-) -> None:
-    statement = update(WaitlistEntry).where(
-        WaitlistEntry.doctor_id == doctor_id,
-        WaitlistEntry.offered_start == starts_at,
-        WaitlistEntry.status == "offered",
-    )
-    if accepted_entry_id is not None:
-        statement = statement.where(WaitlistEntry.id != accepted_entry_id)
-    session.execute(statement.values(status="expired"))
 
 
 def expire_day_offers(session: Session, doctor_id: int, day: date) -> None:

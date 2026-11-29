@@ -7,12 +7,23 @@ An English clinic workspace and FastAPI backend. Patients book visits and manage
 - **Assignment 5** implements the REST API with an in-memory store. Restarting the server resets the demo data. [Assignment 5 source and setup](https://github.com/Nurda67/css225-clinic-appointment-api/tree/b55686f23eaad180df8a47d232069b06a303b106)
 - **Assignment 6** added PostgreSQL, SQLAlchemy, and Alembic. [Assignment 6 source](https://github.com/Nurda67/css225-clinic-appointment-api/tree/89c780b)
 - **Assignment 7** adds registration, email and password login, and JWT permissions. The clinic workspace uses those same accounts and permissions.
+- **Assignment 8** integrates registration, sign-in, booking and role-specific workspaces in `/clinic` and adds the Render deployment configuration.
 
 To open the in-memory version in a separate folder, run this command from the Git repository. Then follow the README in that folder.
 
 ```powershell
 git worktree add --detach ../Assignment_5_InMemory b55686f
 ```
+
+## Deploy on Render
+
+The [Render Blueprint](render.yaml) runs FastAPI and the browser interface from the same service. It provisions a private PostgreSQL database in the same region, supplies `DATABASE_URL`, and generates `JWT_SECRET` and `DEMO_PASSWORD` in Render.
+
+1. In Render, create a Blueprint from this repository and select the branch with `render.yaml`.
+2. Review the free web and PostgreSQL plans. The app applies the Alembic migrations and seeds fictional accounts when it starts. The health check calls `/specialties` to check that the app can query PostgreSQL.
+3. Open `/clinic` on the web service's HTTPS URL. Register a patient account and book a future slot. Team members with access to the service environment can use `DEMO_PASSWORD` for the fictional doctor and administrator accounts listed below.
+
+Use this deployment with fictional data. Free Render PostgreSQL expires after 30 days. [Render free plans](https://render.com/docs/free#free-render-postgres)
 
 ## Run locally
 
@@ -153,6 +164,14 @@ Try registration with a new email. Repeat it with uppercase characters in the sa
 3. Follow `post_appointment` from [the visits router](app/routers/visits.py) into `book_appointment` in [the visits service](app/services/visits.py). The service checks availability, finds the slot, checks for overlaps, and saves the visit. [The schedule service](app/services/schedule.py) calculates slots and checks for conflicts before working hours change.
 4. [The auth router](app/routers/auth.py) validates registration and login. [The accounts service](app/services/accounts.py) checks credentials and saves users. [security.py](app/security.py) handles password hashing and JWT signing and verification.
 5. [dependencies.py](app/dependencies.py) verifies the JWT, loads the user and checks their role. It also gives each request a database session. A successful request commits its changes. Errors roll them back. [models.py](app/models.py) defines the tables and relationships.
+
+### Read the booking workflows
+
+**Replacing a doctor.** Say a patient has a 09:00–09:30 appointment. Start with `propose_replacements` in [the replacement service](app/services/replacements.py). The substitute needs the same specialty and the whole 09:00–09:30 slot free. The clinic closes the old shift, then saves an offer for the patient. In `accept_replacement`, the patient confirms and the service checks the schedule again. The existing appointment keeps its time and changes doctors.
+
+**Offering a released slot.** Say Dana moves her appointment from 09:00 to 10:00. In `reschedule_appointment`, the code remembers the old time, checks 10:00 and saves the move. In `offer_released_slot`, it looks for people waiting for that doctor and day, skips people with an overlapping visit and picks the earliest entry. The selected patient gets a notification. `accept_waitlist_offer` uses the ordinary booking checks again before saving the new visit. [Visits service](app/services/visits.py) · [Waitlist service](app/services/waitlist.py)
+
+The rows stay locked while a request checks and saves a booking. That makes a competing request wait until the first request finishes. In these services `session.flush()` sends the changes to PostgreSQL within the current transaction. The request's database session commits them together.
 
 ### Compare with other FastAPI projects
 

@@ -22,12 +22,13 @@ def propose_replacements(
     if day < current_time.date():
         raise DomainError(409, "past_date", "Choose today or a future date.")
 
-    doctors = {
-        item_id: get_doctor(session, item_id, lock=True)
-        for item_id in sorted((doctor_id, replacement_doctor_id))
-    }
-    original_doctor = doctors[doctor_id]
-    replacement_doctor = doctors[replacement_doctor_id]
+    # Keep both schedules steady until this request ends.
+    # Take the locks in ID order so simultaneous requests wait in the same order.
+    doctors_by_id = {}
+    for locked_doctor_id in sorted((doctor_id, replacement_doctor_id)):
+        doctors_by_id[locked_doctor_id] = get_doctor(session, locked_doctor_id, lock=True)
+    original_doctor = doctors_by_id[doctor_id]
+    replacement_doctor = doctors_by_id[replacement_doctor_id]
     if original_doctor.specialty_id != replacement_doctor.specialty_id:
         raise DomainError(
             409, "specialty_mismatch", "The replacement doctor must have the same specialty."
@@ -35,58 +36,81 @@ def propose_replacements(
     if not replacement_doctor.is_active:
         raise DomainError(409, "replacement_inactive", "The replacement doctor is not active.")
 
-    opens_at = datetime.combine(day, time.min, CLINIC_TZ)
-    closes_at = datetime.combine(day, time.max, CLINIC_TZ)
-    query = (
-        select(Appointment)
-        .where(
-            Appointment.doctor_id == doctor_id,
-            Appointment.status == AppointmentStatus.BOOKED,
-            Appointment.starts_at >= opens_at,
-            Appointment.starts_at <= closes_at,
-            Appointment.starts_at > current_time,
-        )
-        .order_by(Appointment.starts_at, Appointment.id)
-    )
-    appointments = list(session.scalars(query))
+    appointments = _find_shift_appointments(session, doctor_id, day, current_time)
     if not appointments:
         raise DomainError(
             409, "no_visits_to_replace", "There are no upcoming visits to replace on this date."
         )
 
-    free_slots = set(available_slots(session, replacement_doctor_id, day))
+    # Match both times. A 09:00–09:30 appointment needs the full half hour.
+    replacement_slots = set(available_slots(session, replacement_doctor_id, day))
     for appointment in appointments:
-        if (appointment.starts_at, appointment.ends_at) not in free_slots:
+        appointment_time = (appointment.starts_at, appointment.ends_at)
+        if appointment_time not in replacement_slots:
             raise DomainError(
                 409,
                 "replacement_unavailable",
                 "The replacement doctor does not have matching free slots for every visit.",
             )
 
+    # Close the shift only after checking that every appointment can be covered.
     day_off = session.get(DayOff, (doctor_id, day), populate_existing=True)
     if day_off is None:
-        session.add(DayOff(doctor_id=doctor_id, date=day, closed_for_replacement=True))
-    else:
-        day_off.closed_for_replacement = True
+        day_off = DayOff(doctor_id=doctor_id, date=day)
+        session.add(day_off)
+    day_off.closed_for_replacement = True
     waitlist.expire_day_offers(session, doctor_id, day)
+
+    # An offer asks the patient to confirm. The appointment moves on acceptance.
+    return _send_replacement_offers(session, appointments, replacement_doctor_id, day, current_time)
+
+
+def _find_shift_appointments(
+    session: Session, doctor_id: int, day: date, current_time: datetime
+) -> list[Appointment]:
+    start_of_day = datetime.combine(day, time.min, CLINIC_TZ)
+    end_of_day = datetime.combine(day, time.max, CLINIC_TZ)
+    query = select(Appointment).where(
+        Appointment.doctor_id == doctor_id,
+        Appointment.status == AppointmentStatus.BOOKED,
+        Appointment.starts_at.between(start_of_day, end_of_day),
+        Appointment.starts_at > current_time,
+    )
+    return list(session.scalars(query.order_by(Appointment.starts_at, Appointment.id)))
+
+
+def _send_replacement_offers(
+    session: Session,
+    appointments: list[Appointment],
+    replacement_doctor_id: int,
+    day: date,
+    current_time: datetime,
+) -> list[ReplacementOffer]:
+    appointment_ids = [appointment.id for appointment in appointments]
+    query = select(ReplacementOffer).where(
+        ReplacementOffer.appointment_id.in_(appointment_ids),
+        ReplacementOffer.status == "pending",
+    )
+    pending_by_appointment = {}
+    for pending_offer in session.scalars(query):
+        pending_by_appointment[pending_offer.appointment_id] = pending_offer
+
     offers = []
+    message = f"A replacement doctor is available for your visit on {day} at the same time."
     for appointment in appointments:
-        pending = session.scalar(
-            select(ReplacementOffer).where(
-                ReplacementOffer.appointment_id == appointment.id,
-                ReplacementOffer.status == "pending",
-            )
-        )
-        if pending is not None and pending.replacement_doctor_id == replacement_doctor_id:
-            offers.append(pending)
-            continue
-        if pending is not None:
-            pending.status = "stale"
+        previous_offer = pending_by_appointment.get(appointment.id)
+        if previous_offer is not None:
+            if previous_offer.replacement_doctor_id == replacement_doctor_id:
+                # A repeated request returns the same offer.
+                offers.append(previous_offer)
+                continue
+            previous_offer.status = "stale"
+            # Save the change before adding a new offer. Each visit can have one pending offer.
             session.flush()
 
         offer = ReplacementOffer(
             appointment_id=appointment.id,
-            original_doctor_id=doctor_id,
+            original_doctor_id=appointment.doctor_id,
             replacement_doctor_id=replacement_doctor_id,
             starts_at=appointment.starts_at,
             ends_at=appointment.ends_at,
@@ -95,7 +119,6 @@ def propose_replacements(
         )
         session.add(offer)
         session.flush()
-        message = f"A replacement doctor is available for your visit on {day} at the same time."
         notify(session, appointment.patient_id, "doctor_replacement", message, offer.id)
         offers.append(offer)
     return offers
@@ -122,28 +145,34 @@ def accept_replacement(session: Session, patient_id: int, offer_id: int) -> Appo
     if appointment.patient_id != patient_id:
         raise DomainError(403, "replacement_forbidden", "You can only confirm your own replacement.")
 
+    # Read the offer again once the locks are held. Another request may have changed it.
     session.refresh(offer, with_for_update=True)
-    if (
-        offer.status != "pending"
-        or appointment.status != AppointmentStatus.BOOKED
-        or appointment.doctor_id != offer.original_doctor_id
-        or appointment.starts_at != offer.starts_at
-        or appointment.ends_at != offer.ends_at
-        or appointment.starts_at <= now(session)
+    offer_is_pending = offer.status == "pending"
+    visit_is_booked = appointment.status == AppointmentStatus.BOOKED
+    visit_is_in_the_future = appointment.starts_at > now(session)
+    same_doctor = appointment.doctor_id == offer.original_doctor_id
+    same_time = (appointment.starts_at, appointment.ends_at) == (offer.starts_at, offer.ends_at)
+    if not (
+        offer_is_pending and visit_is_booked and visit_is_in_the_future
+        and same_doctor and same_time
     ):
         raise DomainError(409, "offer_unavailable", "This replacement offer is no longer available.")
 
-    doctor = get_doctor(session, offer.replacement_doctor_id)
-    start, end = visits.get_booking_slot(session, doctor, offer.starts_at)
+    # The substitute may have received another booking since the offer was sent.
+    replacement_doctor = get_doctor(session, offer.replacement_doctor_id)
+    start, end = visits.get_booking_slot(session, replacement_doctor, offer.starts_at)
     if end != offer.ends_at:
         raise DomainError(
             409, "replacement_unavailable", "The replacement doctor's schedule has changed."
         )
     visits.ensure_slot_free(
-        session, patient_id, doctor.id, start, end, exclude_appointment_id=appointment.id
+        session, patient_id, replacement_doctor.id, start, end,
+        exclude_appointment_id=appointment.id,
     )
-    appointment.doctor_id = doctor.id
+
+    # Move the existing visit to the new doctor and keep its time.
+    appointment.doctor_id = replacement_doctor.id
     offer.status = "accepted"
     session.flush()
-    waitlist.expire_slot_offers(session, doctor.id, start)
+    waitlist.expire_slot_offers(session, replacement_doctor.id, start)
     return appointment

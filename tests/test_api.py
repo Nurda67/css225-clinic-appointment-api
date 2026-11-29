@@ -793,6 +793,35 @@ class ClinicApiTests(unittest.TestCase):
         self.assertNotEqual(booked["id"], original["id"])
         self.expect(self.client.post(accept, headers=self.auth(SECOND_PATIENT_ID)), 409)
 
+        self.expect(self.client.patch(
+            f"/appointments/{booked['id']}", headers=self.auth(SECOND_PATIENT_ID),
+            json={"status": "cancelled"},
+        ), 200)
+        third = self.expect(self.client.get("/waitlist", headers=self.auth(third_user["id"])), 200)
+        self.assertEqual(third[0]["status"], "offered")
+        self.expect(self.book(), 201)
+        third = self.expect(self.client.get("/waitlist", headers=self.auth(third_user["id"])), 200)
+        self.assertEqual(third[0]["status"], "expired")
+
+    def test_waitlist_can_be_joined_again_after_the_offered_time_passes(self):
+        visit = self.expect(self.book(), 201)
+        patient = self.auth(SECOND_PATIENT_ID)
+        request = {"doctor_id": DOCTOR_ID, "date": "2026-11-16"}
+        original = self.expect(self.client.post("/waitlist", headers=patient, json=request), 201)
+        self.expect(self.client.patch(
+            f"/appointments/{visit['id']}", headers=self.auth(PATIENT_ID),
+            json={"status": "cancelled"},
+        ), 200)
+        self.expect(self.client.post("/waitlist", headers=patient, json=request), 409)
+
+        self.now = self.now.replace(hour=10)
+        new_entry = self.expect(self.client.post("/waitlist", headers=patient, json=request), 201)
+        entries = self.expect(self.client.get("/waitlist", headers=patient), 200)
+        self.assertEqual(
+            [(item["id"], item["status"]) for item in entries],
+            [(new_entry["id"], "waiting"), (original["id"], "expired")],
+        )
+
     def test_intake_attendance_and_booked_follow_up_link_previous_record(self):
         visit = self.expect(self.book(), 201)
         path = f"/appointments/{visit['id']}"
@@ -886,6 +915,7 @@ class ClinicApiTests(unittest.TestCase):
 
     def test_shift_replacement_requires_same_specialty_and_patient_confirmation(self):
         visit = self.expect(self.book(), 201)
+        second_visit = self.expect(self.book(patient=SECOND_PATIENT_ID, minute=30), 201)
         admin = self.auth(ADMIN_ID)
         new_doctor = self.expect(self.client.post("/doctors", headers=admin, json={
             "name": "Substitute Doctor", "email": "substitute@example.com",
@@ -899,10 +929,13 @@ class ClinicApiTests(unittest.TestCase):
         self.expect(self.client.post("/shift-replacements", headers=admin, json={
             **shift, "replacement_doctor_id": SECOND_DOCTOR_ID,
         }), 409)
-        offers = self.expect(self.client.post("/shift-replacements", headers=admin, json={
-            **shift, "replacement_doctor_id": new_doctor["id"],
-        }), 201)
-        self.assertEqual(offers[0]["appointment_id"], visit["id"])
+        request = {**shift, "replacement_doctor_id": new_doctor["id"]}
+        offers = self.expect(self.client.post("/shift-replacements", headers=admin, json=request), 201)
+        self.assertEqual([offer["appointment_id"] for offer in offers], [visit["id"], second_visit["id"]])
+        repeated = self.expect(self.client.post("/shift-replacements", headers=admin, json=request), 201)
+        self.assertEqual(repeated, offers)
+        notices = self.expect(self.client.get("/notifications", headers=self.auth(PATIENT_ID)), 200)
+        self.assertEqual([notice["subject_id"] for notice in notices], [offers[0]["id"]])
         self.expect(self.client.delete(
             "/doctors/me/days-off/2026-11-16", headers=self.auth(DOCTOR_ID)
         ), 409)
@@ -914,6 +947,15 @@ class ClinicApiTests(unittest.TestCase):
         self.assertEqual(during[0]["doctor_id"], DOCTOR_ID)
         accept = f"/shift-replacements/{offers[0]['id']}/accept"
         self.expect(self.client.post(accept, headers=self.auth(SECOND_PATIENT_ID)), 403)
+
+        # Another patient can book the substitute's slot before the offer is accepted.
+        conflict = self.expect(self.book(doctor_id=new_doctor["id"], patient=SECOND_PATIENT_ID), 201)
+        self.expect(self.client.post(accept, headers=self.auth(PATIENT_ID)), 409)
+        self.expect(self.client.patch(
+            f"/appointments/{conflict['id']}", headers=self.auth(SECOND_PATIENT_ID),
+            json={"status": "cancelled"},
+        ), 200)
+
         accepted = self.expect(self.client.post(accept, headers=self.auth(PATIENT_ID)), 200)
         self.assertEqual(accepted["doctor_id"], new_doctor["id"])
         self.assertEqual(accepted["starts_at"], visit["starts_at"])

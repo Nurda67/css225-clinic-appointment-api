@@ -13,7 +13,8 @@ from app.workflow_models import ReplacementOffer
 
 
 def lock_patient(session: Session, patient_id: int) -> None:
-    # A no-key lock excludes a second booking while permitting notification foreign keys.
+    # Make competing bookings for this patient wait for this request to finish.
+    # This lock still lets notifications refer to the patient.
     patient = session.get(
         User, patient_id, with_for_update={"key_share": True}, populate_existing=True
     )
@@ -78,8 +79,6 @@ def _book_locked(
     patient_id: int,
     doctor: Doctor,
     starts_at: datetime,
-    *,
-    waitlist_entry_id: int | None = None,
 ) -> Appointment:
     start, end = get_booking_slot(session, doctor, starts_at)
     ensure_slot_free(session, patient_id, doctor.id, start, end)
@@ -92,7 +91,6 @@ def _book_locked(
     )
     session.add(appointment)
     session.flush()
-    waitlist.expire_slot_offers(session, doctor.id, start, accepted_entry_id=waitlist_entry_id)
     return appointment
 
 
@@ -101,26 +99,28 @@ def book_appointment(
 ) -> Appointment:
     lock_patient(session, patient_id)
     doctor = get_doctor(session, doctor_id, lock=True)
-    return _book_locked(session, patient_id, doctor, starts_at)
+    appointment = _book_locked(session, patient_id, doctor, starts_at)
+    waitlist.expire_slot_offers(session, doctor.id, appointment.starts_at)
+    return appointment
 
 
 def accept_waitlist_offer(session: Session, patient_id: int, entry_id: int) -> Appointment:
     entry = waitlist.get_patient_entry(session, patient_id, entry_id)
     lock_patient(session, patient_id)
     doctor = get_doctor(session, entry.doctor_id, lock=True)
+    # Read the entry again after locking. The time may have been taken while we waited.
     session.refresh(entry, with_for_update=True)
-    if (
-        entry.status != "offered"
-        or entry.offered_start is None
-        or entry.offered_start <= now(session)
-    ):
+    offered_time = entry.offered_start
+    if entry.status != "offered" or offered_time is None or offered_time <= now(session):
         raise DomainError(409, "offer_unavailable", "This waitlist offer is no longer available.")
-    appointment = _book_locked(
-        session, patient_id, doctor, entry.offered_start, waitlist_entry_id=entry.id
-    )
+
+    # Use the same schedule and overlap checks as an ordinary booking.
+    appointment = _book_locked(session, patient_id, doctor, offered_time)
     entry.status = "booked"
     entry.appointment_id = appointment.id
     session.flush()
+    # The accepted entry is booked. Expire any other offers for the same slot.
+    waitlist.expire_slot_offers(session, doctor.id, appointment.starts_at)
     return appointment
 
 
@@ -202,16 +202,23 @@ def reschedule_appointment(
         raise DomainError(409, "cannot_reschedule", "Only future booked visits can be rescheduled.")
 
     doctor = get_doctor(session, appointment.doctor_id)
-    start, end = get_booking_slot(session, doctor, starts_at)
-    if start == appointment.starts_at:
+    new_start, new_end = get_booking_slot(session, doctor, starts_at)
+    if new_start == appointment.starts_at:
         raise DomainError(409, "same_slot", "Choose a different start time.")
-    ensure_slot_free(session, patient_id, doctor.id, start, end, exclude_appointment_id=appointment.id)
-    old_start, old_end = appointment.starts_at, appointment.ends_at
-    appointment.starts_at, appointment.ends_at = start, end
+    ensure_slot_free(
+        session, patient_id, doctor.id, new_start, new_end, exclude_appointment_id=appointment.id
+    )
+
+    # Keep the previous time so we can offer it after saving the move.
+    previous_start = appointment.starts_at
+    previous_end = appointment.ends_at
+    appointment.starts_at = new_start
+    appointment.ends_at = new_end
     session.flush()
+
     expire_replacement_offers(session, appointment.id)
-    waitlist.expire_slot_offers(session, doctor.id, start)
-    waitlist.offer_released_slot(session, doctor.id, patient_id, old_start, old_end)
+    waitlist.expire_slot_offers(session, doctor.id, new_start)
+    waitlist.offer_released_slot(session, doctor.id, patient_id, previous_start, previous_end)
     return appointment
 
 

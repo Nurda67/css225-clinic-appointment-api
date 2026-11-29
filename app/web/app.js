@@ -54,6 +54,10 @@ async function request(path, {method = "GET", body, download = false} = {}) {
     if (requestVersion !== sessionVersion) {
         throw new DOMException("The account changed before the request finished.", "AbortError");
     }
+    if (response.status === 401 && user) {
+        signOut("Your session ended. Sign in again.");
+        throw new DOMException("The session ended.", "AbortError");
+    }
     if (!response.ok) {
         const error = new Error(data?.error?.message || data?.detail || "The request could not be completed.");
         error.status = response.status;
@@ -97,7 +101,7 @@ function paintAccount() {
         accountActions.append(
             element("span", user.name, "account-name"),
             element("span", roleLabels[user.role] || "Member", "account-role"),
-            button("Sign Out", signOut),
+            button("Sign Out", () => signOut()),
         );
     } else {
         accountActions.append(button("Register", () => authenticate(true)), button("Sign In", () => authenticate(false), "primary"));
@@ -152,7 +156,7 @@ async function save(path, options, success) {
     await Promise.all([showPage(activePage, false), refreshUnread()]);
 }
 
-function signOut() {
+function signOut(message = "Signed out.") {
     sessionVersion += 1;
     clearInterval(noticeRefresh);
     token = null;
@@ -160,7 +164,7 @@ function signOut() {
     unreadCount = 0;
     closeDialog();
     paintAccount();
-    notice("Signed out.");
+    notice(message);
     showPage("directory");
 }
 
