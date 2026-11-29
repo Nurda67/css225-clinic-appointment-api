@@ -1,7 +1,8 @@
+from hashlib import sha256
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -47,11 +48,23 @@ def create_app(database: Database | None = None) -> FastAPI:
         return {"service": "Clinic Appointment API", "docs": "/docs"}
 
     web_dir = Path(__file__).resolve().parent / "web"
-    application.mount("/clinic-assets", StaticFiles(directory=web_dir), name="clinic-assets")
+    assets_hash = sha256()
+    for path in sorted(web_dir.rglob("*")):
+        if path.is_file():
+            assets_hash.update(path.relative_to(web_dir).as_posix().encode("utf-8"))
+            assets_hash.update(path.read_bytes())
+    asset_prefix = f"/clinic-assets/{assets_hash.hexdigest()[:12]}"
+    clinic_html = (web_dir / "index.html").read_text(encoding="utf-8")
+    clinic_html = clinic_html.replace("/clinic-assets/", f"{asset_prefix}/")
+
+    # Keep the HTML and its assets on the same release after a deploy.
+    assets = StaticFiles(directory=web_dir)
+    application.mount(asset_prefix, assets, name="versioned-clinic-assets")
+    application.mount("/clinic-assets", assets, name="clinic-assets")
 
     @application.get("/clinic", include_in_schema=False)
-    def clinic() -> FileResponse:
-        return FileResponse(web_dir / "index.html")
+    def clinic() -> HTMLResponse:
+        return HTMLResponse(clinic_html, headers={"Cache-Control": "no-store"})
 
     application.include_router(auth.router)
     application.include_router(schedule.router)

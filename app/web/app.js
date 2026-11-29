@@ -124,7 +124,7 @@ async function showPage(key, moveFocus = true) {
         title.replaceChildren("Find a ", element("em", "Doctor"));
         intro.append(title, element("p", "Check available times and book your next appointment online."));
         const photo = element("img", "", "directory-photo");
-        photo.src = "/clinic-assets/clinic-consultation.webp";
+        photo.src = new URL("./clinic-consultation.webp", import.meta.url).href;
         photo.alt = "";
         photo.width = 1200;
         photo.height = 800;

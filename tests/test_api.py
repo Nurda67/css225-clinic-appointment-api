@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from json import dumps
+from re import search
 from threading import Barrier
 import unittest
 from pathlib import Path
@@ -100,6 +101,21 @@ class ClinicApiTests(unittest.TestCase):
 
     def slots(self, date="2026-11-16", doctor_id=3):
         return self.client.get(f"/doctors/{doctor_id}/slots", params={"date": date})
+
+    def test_clinic_loads_assets_from_one_version(self):
+        response = self.client.get("/clinic")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        styles = search(r'href="(/clinic-assets/[0-9a-f]{12})/styles\.css"', response.text)
+        self.assertIsNotNone(styles, response.text)
+        prefix = styles.group(1)
+        self.assertIn(f'src="{prefix}/app.js"', response.text)
+        for filename in ("styles.css", "app.js", "appointments.js", "administration.js", "ui.js", "clinic-consultation.webp"):
+            with self.subTest(asset=filename):
+                versioned = self.client.get(f"{prefix}/{filename}")
+                original = self.client.get(f"/clinic-assets/{filename}")
+                self.assertEqual(versioned.status_code, 200)
+                self.assertEqual(versioned.content, original.content)
 
     def test_docs_and_openapi(self):
         self.expect(self.client.get("/"), 200)
