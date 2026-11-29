@@ -1,5 +1,7 @@
 # Clinic Desk
 
+[Open Clinic Desk on Render](https://css225-clinic-desk.onrender.com/clinic)
+
 An English clinic workspace and FastAPI backend. Patients book visits and manage offers, reviews and certificates. Doctors manage their schedules and consultations. Administrators manage shift replacements, publish reviews and approve certificates.
 
 ## Assignment versions
