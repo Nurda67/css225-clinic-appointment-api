@@ -1,6 +1,6 @@
 import {
     badge, button, clinicDay, closeDialog, detailList, element, empty, field,
-    formDialog, formatDateTime, formatTime, notice, openDialog, runAction,
+    formDialog, formatDateTime, formatTime, notice, openDialog, runAction, section,
 } from "./ui.js";
 import {renderAppointments, renderNotifications, renderRequests} from "./appointments.js";
 import {renderCertificates, renderReplacements, renderReviews} from "./administration.js";
@@ -219,6 +219,9 @@ function chooseSlot({doctorId, title, actionLabel, path, method = "POST", firstD
     const times = element("div", "", "slots");
     times.setAttribute("aria-label", "Available times");
     times.setAttribute("aria-live", "polite");
+    const bookedTimes = element("div", "", "slots");
+    const bookedSection = section("Booked Times", bookedTimes);
+    bookedSection.hidden = true;
     const actions = element("div", "", "actions");
     let startsAt = null;
     let lookup = 0;
@@ -236,14 +239,14 @@ function chooseSlot({doctorId, title, actionLabel, path, method = "POST", firstD
         actions.append(button("Sign In to Book", () => authenticate(false), "primary"));
     }
     if (allowWaitlist) {
-        join = button("Join Waitlist", (control) => runAction(control, () => save(
+        join = button("Join Day Waitlist", (control) => runAction(control, () => save(
             "/waitlist", {method: "POST", body: {doctor_id: doctorId, date: date.input.value}},
             "Added to the waitlist. Check Notifications for a slot offer.",
         )));
         actions.append(join);
     }
     content.append(element("p", doctorName(doctorId), "muted"), date.wrapper,
-        element("p", "Clinic time (UTC+05:00)", "note"), times, actions);
+        element("p", "Clinic time (UTC+05:00)", "note"), times, bookedSection, actions);
     openDialog(title, content);
 
     async function loadTimes() {
@@ -251,21 +254,35 @@ function chooseSlot({doctorId, title, actionLabel, path, method = "POST", firstD
         startsAt = null;
         if (submit) submit.disabled = true;
         if (join) join.disabled = true;
-        if (!date.input.value || !date.input.validity.valid) {
+        bookedSection.hidden = true;
+        const day = date.input.value;
+        if (!day || !date.input.validity.valid) {
             times.replaceChildren(empty("Choose a date in the available range."));
             return;
         }
         times.replaceChildren(element("p", "Loading times…", "muted"));
         try {
-            const slots = await request(`/doctors/${doctorId}/slots?date=${encodeURIComponent(date.input.value)}`);
+            const route = allowWaitlist ? "availability" : "slots";
+            const slots = await request(`/doctors/${doctorId}/${route}?date=${encodeURIComponent(day)}`);
             if (attempt !== lookup || !content.isConnected) return;
             if (join) join.disabled = false;
-            if (!slots.length) {
+            const available = slots.filter((slot) => !slot.is_booked);
+            const booked = slots.filter((slot) => slot.is_booked);
+            bookedTimes.replaceChildren(...booked.map((slot) => button(
+                `Wait for ${formatTime(slot.starts_at)} to ${formatTime(slot.ends_at)}`,
+                (control) => runAction(control, () => save(
+                    "/waitlist",
+                    {method: "POST", body: {doctor_id: doctorId, date: day, requested_start: slot.starts_at}},
+                    `Added to the waitlist for ${formatDateTime(slot.starts_at)}. Check Notifications for an offer.`,
+                )),
+            )));
+            bookedSection.hidden = booked.length === 0;
+            if (!available.length) {
                 times.replaceChildren(empty("No open slots on this date."));
                 return;
             }
             times.replaceChildren();
-            for (const slot of slots) {
+            for (const slot of available) {
                 const label = `${formatTime(slot.starts_at)} to ${formatTime(slot.ends_at)}`;
                 if (!submit) {
                     times.append(badge(label));

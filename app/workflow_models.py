@@ -61,6 +61,7 @@ class WaitlistEntry(Base):
     patient_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     day: Mapped[date] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(16), default="waiting", server_default="waiting")
+    requested_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     offered_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     appointment_id: Mapped[int | None] = mapped_column(
         ForeignKey("appointments.id", ondelete="RESTRICT")

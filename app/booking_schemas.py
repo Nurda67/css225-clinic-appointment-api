@@ -1,7 +1,7 @@
 from datetime import date as Date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_serializer
 
 from app.database import CLINIC_TZ
 from app.schemas import RequestBody
@@ -10,6 +10,9 @@ from app.schemas import RequestBody
 class WaitlistInput(RequestBody):
     doctor_id: int = Field(gt=0, strict=True)
     date: Date
+    requested_start: AwareDatetime | None = Field(
+        default=None, description="Booked slot start from the doctor's availability. Omit to wait for the day."
+    )
 
 
 class WaitlistView(BaseModel):
@@ -20,11 +23,12 @@ class WaitlistView(BaseModel):
     patient_id: int
     day: Date
     status: Literal["waiting", "offered", "booked", "expired"]
+    requested_start: datetime | None
     offered_start: datetime | None
     appointment_id: int | None
     created_at: datetime
 
-    @field_serializer("offered_start", "created_at")
+    @field_serializer("requested_start", "offered_start", "created_at")
     def clinic_time(self, value: datetime | None) -> str | None:
         return value.astimezone(CLINIC_TZ).isoformat() if value is not None else None
 

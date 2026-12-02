@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.database import CLINIC_TZ, now
@@ -8,11 +8,14 @@ from app.domain import AppointmentStatus
 from app.errors import DomainError
 from app.models import Appointment, DayOff, Schedule
 from app.services.notifications import notify
-from app.services.schedule import available_slots, get_doctor, schedule_slots
+from app.services.schedule import available_slots, day_slots, get_doctor, schedule_slots
 from app.workflow_models import WaitlistEntry
 
 
-def join_waitlist(session: Session, patient_id: int, doctor_id: int, day: date) -> WaitlistEntry:
+def join_waitlist(
+    session: Session, patient_id: int, doctor_id: int, day: date,
+    requested_start: datetime | None = None,
+) -> WaitlistEntry:
     current_time = now(session)
     if day < current_time.date():
         raise DomainError(409, "past_date", "Choose today or a future date.")
@@ -28,6 +31,24 @@ def join_waitlist(session: Session, patient_id: int, doctor_id: int, day: date) 
     if not has_future_time:
         raise DomainError(409, "no_future_slots", "There are no future times on this date.")
 
+    if requested_start is not None:
+        slot = next(
+            (slot for slot in day_slots(session, doctor_id, day) if slot[0] == requested_start), None
+        )
+        if slot is None:
+            raise DomainError(409, "invalid_slot", "Choose a future time from this doctor's schedule.")
+        requested_start, end, booked = slot
+        if not booked:
+            raise DomainError(409, "slot_available", "This time is free now. Reopen availability to book it.")
+        patient_conflict = session.scalar(select(Appointment.id).where(
+            Appointment.patient_id == patient_id,
+            Appointment.status != AppointmentStatus.CANCELLED,
+            Appointment.starts_at < end,
+            Appointment.ends_at > requested_start,
+        ).limit(1))
+        if patient_conflict is not None:
+            raise DomainError(409, "patient_conflict", "You already have a visit during this time.")
+
     # A patient can wait for this doctor and date only once at a time.
     active_entry_query = select(WaitlistEntry).where(
         WaitlistEntry.patient_id == patient_id,
@@ -42,15 +63,19 @@ def join_waitlist(session: Session, patient_id: int, doctor_id: int, day: date) 
             and active_entry.offered_start is not None
             and active_entry.offered_start <= current_time
         )
-        if not offer_expired:
+        preference_changed = (
+            active_entry.status == "waiting" and active_entry.requested_start != requested_start
+        )
+        if not offer_expired and not preference_changed:
             raise DomainError(409, "already_waiting", "You already joined this waitlist.")
         active_entry.status = "expired"
-        session.flush()  # Expire the old entry before inserting a new one.
+        session.flush()  # Leave room for the new entry under the one-entry-per-day constraint.
 
     entry = WaitlistEntry(
         patient_id=patient_id,
         doctor_id=doctor_id,
         day=day,
+        requested_start=requested_start,
         status="waiting",
         created_at=current_time,
     )
@@ -101,6 +126,7 @@ def offer_released_slot(
         WaitlistEntry.doctor_id == doctor_id,
         WaitlistEntry.day == day,
         WaitlistEntry.status == "waiting",
+        or_(WaitlistEntry.requested_start.is_(None), WaitlistEntry.requested_start == start),
     )
     # Skip the patient who released the time and anyone already booked during it.
     eligible_patients = waiting_for_this_day.where(

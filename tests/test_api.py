@@ -819,6 +819,55 @@ class ClinicApiTests(unittest.TestCase):
         third = self.expect(self.client.get("/waitlist", headers=self.auth(third_user["id"])), 200)
         self.assertEqual(third[0]["status"], "expired")
 
+    def test_patient_can_wait_for_a_specific_booked_time(self):
+        preferred = self.expect(self.book(), 201)
+        other = self.expect(self.book(minute=30), 201)
+        owner = self.auth(PATIENT_ID)
+        patient = self.auth(SECOND_PATIENT_ID)
+        availability = f"/doctors/{DOCTOR_ID}/availability?date=2026-11-16"
+        self.expect(self.client.get(availability), 401)
+        self.expect(self.client.get(availability, headers=self.auth(DOCTOR_ID)), 403)
+        slots = self.expect(self.client.get(availability, headers=patient), 200)
+        self.assertEqual(len(slots), 16)
+        self.assertEqual(
+            [slot["starts_at"] for slot in slots if slot["is_booked"]],
+            [preferred["starts_at"], other["starts_at"]],
+        )
+        self.assertEqual(set(slots[0]), {"starts_at", "ends_at", "is_booked"})
+        available = self.expect(self.slots(), 200)
+        self.assertNotIn(preferred["starts_at"], [slot["starts_at"] for slot in available])
+
+        day_request = {"doctor_id": DOCTOR_ID, "date": "2026-11-16"}
+        self.expect(self.client.post("/waitlist", headers=patient, json=day_request), 201)
+        request = {**day_request, "requested_start": preferred["starts_at"]}
+        self.expect(self.client.post("/waitlist", headers=owner, json=request), 409)
+        open_request = {**day_request, "requested_start": available[0]["starts_at"]}
+        error = self.expect(self.client.post("/waitlist", headers=patient, json=open_request), 409)
+        self.assertEqual(error["error"]["code"], "slot_available")
+        wrong_date = {**request, "date": "2026-11-17"}
+        self.expect(self.client.post("/waitlist", headers=patient, json=wrong_date), 409)
+        entry = self.expect(self.client.post("/waitlist", headers=patient, json=request), 201)
+        self.assertEqual(entry["requested_start"], preferred["starts_at"])
+        self.expect(self.client.post("/waitlist", headers=patient, json=request), 409)
+
+        self.expect(self.client.patch(
+            f"/appointments/{other['id']}", headers=owner, json={"status": "cancelled"},
+        ), 200)
+        self.assertEqual(self.expect(self.client.get("/notifications", headers=patient), 200), [])
+        self.expect(self.client.patch(
+            f"/appointments/{preferred['id']}", headers=owner, json={"status": "cancelled"},
+        ), 200)
+        notices = self.expect(self.client.get("/notifications", headers=patient), 200)
+        self.assertEqual([(notice["kind"], notice["subject_id"]) for notice in notices], [
+            ("waitlist_offer", entry["id"]),
+        ])
+        self.assertIn("09:00", notices[0]["message"])
+        accept = f"/waitlist/{entry['id']}/accept"
+        self.expect(self.client.post(accept, headers=owner), 403)
+        booked = self.expect(self.client.post(accept, headers=patient), 201)
+        self.assertEqual(booked["starts_at"], preferred["starts_at"])
+        self.assertEqual(booked["patient_id"], SECOND_PATIENT_ID)
+
     def test_waitlist_can_be_joined_again_after_the_offered_time_passes(self):
         visit = self.expect(self.book(), 201)
         patient = self.auth(SECOND_PATIENT_ID)

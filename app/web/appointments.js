@@ -208,7 +208,11 @@ export async function renderAppointments(body, context) {
 }
 
 function waitlistStatus(item) {
-    if (item.status === "waiting" && item.day < clinicDay()) return "expired";
+    if (item.status === "waiting") {
+        if (item.day < clinicDay() || (item.requested_start && Date.parse(item.requested_start) <= Date.now())) {
+            return "expired";
+        }
+    }
     if (item.status === "offered" && Date.parse(item.offered_start) <= Date.now()) return "expired";
     return item.status;
 }
@@ -251,11 +255,18 @@ export async function renderRequests(body, context) {
         context.request("/shift-replacements"), context.loadDoctors(),
     ]);
     body.replaceChildren(
-        section("Waitlist", rows(waitlist, (item) => requestCard(
-            context.doctorName(item.doctor_id),
-            item.offered_start ? `Offered appointment on ${formatDateTime(item.offered_start)}` : formatDay(item.day),
-            statusBadge(waitlistStatus(item)), waitlistAction(context, item),
-        ), "You have not joined a waitlist.")),
+        section("Waitlist", rows(waitlist, (item) => {
+            let description = formatDay(item.day);
+            if (item.offered_start) {
+                description = `Offered appointment on ${formatDateTime(item.offered_start)}`;
+            } else if (item.requested_start) {
+                description = `Requested ${formatDateTime(item.requested_start)}`;
+            }
+            return requestCard(
+                context.doctorName(item.doctor_id), description,
+                statusBadge(waitlistStatus(item)), waitlistAction(context, item),
+            );
+        }, "You have not joined a waitlist.")),
         section("Follow-Ups", rows(followUps, (item) => requestCard(
             context.doctorName(item.doctor_id), `${formatDay(item.start_date)} to ${formatDay(item.end_date)}`,
             item.booked_appointment_id ? statusBadge("booked") : item.end_date < clinicDay() ? statusBadge("expired") : badge("Recommended", "blue"),

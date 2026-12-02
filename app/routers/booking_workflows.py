@@ -37,8 +37,8 @@ PatientOrAdmin = Annotated[User, Depends(require_roles(Role.PATIENT, Role.ADMIN)
     responses=error_responses(401, 403, 404, 409),
 )
 def join_waitlist(data: WaitlistInput, patient: Patient, session: DatabaseSession) -> WaitlistEntry:
-    """Join the waitlist for a doctor on a clinic date."""
-    return waitlist.join_waitlist(session, patient.id, data.doctor_id, data.date)
+    """Wait for a booked time or any time on a doctor’s clinic date."""
+    return waitlist.join_waitlist(session, patient.id, data.doctor_id, data.date, data.requested_start)
 
 
 @router.get(

@@ -3,9 +3,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Response, status
 
-from app.dependencies import DatabaseSession, DoctorUser, ResourceId
+from app.dependencies import DatabaseSession, DoctorUser, Patient, ResourceId
 from app.errors import error_responses
-from app.schemas import DayOffInput, DoctorSchedule, ScheduleInput, ScheduleItem, SlotResponse
+from app.schemas import DayOffInput, DaySlotResponse, DoctorSchedule, ScheduleInput, ScheduleItem, SlotResponse
 from app.services import schedule
 
 router = APIRouter()
@@ -24,6 +24,24 @@ def list_slots(
     """List the doctor's future, unreserved slots on a date."""
     slots = schedule.available_slots(session, doctor_id, day)
     return [SlotResponse(starts_at=start, ends_at=end) for start, end in slots]
+
+
+@router.get(
+    "/doctors/{doctor_id}/availability",
+    tags=["Doctors"],
+    responses=error_responses(401, 403, 404),
+)
+def list_day_slots(
+    doctor_id: ResourceId,
+    day: Annotated[date, Query(alias="date", description="Date in the clinic calendar.")],
+    _patient: Patient,
+    session: DatabaseSession,
+) -> list[DaySlotResponse]:
+    """List future slots, including booked times patients can wait for."""
+    return [
+        DaySlotResponse(starts_at=start, ends_at=end, is_booked=booked)
+        for start, end, booked in schedule.day_slots(session, doctor_id, day)
+    ]
 
 
 @router.get(

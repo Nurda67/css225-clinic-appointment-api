@@ -32,6 +32,10 @@ def schedule_slots(schedule: Schedule, day: date) -> list[tuple[datetime, dateti
 def available_slots(
     session: Session, doctor_id: int, day: date
 ) -> list[tuple[datetime, datetime]]:
+    return [(start, end) for start, end, booked in day_slots(session, doctor_id, day) if not booked]
+
+
+def day_slots(session: Session, doctor_id: int, day: date) -> list[tuple[datetime, datetime, bool]]:
     doctor = get_doctor(session, doctor_id)
     if not doctor.is_active:
         raise DomainError(404, "doctor_not_found", "Active doctor not found.")
@@ -52,7 +56,7 @@ def available_slots(
         Appointment.ends_at > opens_at,
     )
     reservations = session.scalars(query).all()
-    free_slots = []
+    slots = []
     for start, end in schedule_slots(hours, day):
         if start <= current_time:
             continue
@@ -60,9 +64,8 @@ def available_slots(
             appointment.starts_at < end and appointment.ends_at > start
             for appointment in reservations
         )
-        if not is_reserved:
-            free_slots.append((start, end))
-    return free_slots
+        slots.append((start, end, is_reserved))
+    return slots
 
 
 def get_schedule(session: Session, doctor_id: int) -> tuple[list[Schedule], list[date]]:

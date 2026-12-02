@@ -176,6 +176,10 @@ class SlotResponse(BaseModel):
         return value.astimezone(CLINIC_TZ).isoformat()
 
 
+class DaySlotResponse(SlotResponse):
+    is_booked: bool
+
+
 class SlotChoice(RequestBody):
     starts_at: AwareDatetime = Field(
         description="Copy a slot timestamp, including its UTC offset, from GET /doctors/{doctor_id}/slots."
