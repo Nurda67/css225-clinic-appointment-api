@@ -1,0 +1,67 @@
+/* Compact, photo-free introduction on the homepage. */
+.home-visual-fixed .swiper-home.nma-home-intro {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  background: linear-gradient(110deg, #102643, #164a5a);
+}
+
+.nma-intro-copy {
+  width: min(100% - 2rem, 1280px);
+  margin-inline: auto;
+  padding-block: clamp(2rem, 5vw, 4rem);
+  color: #fff;
+}
+
+.nma-intro-copy > * {
+  max-width: 34ch;
+  color: inherit;
+}
+
+.nma-intro-copy .h-tit {
+  margin-block: 0 0.7rem;
+  font-size: clamp(1rem, 1.7vw, 1.35rem);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.nma-intro-copy .s-tit {
+  margin: 0;
+  font-size: clamp(1.85rem, 4vw, 3.25rem);
+  line-height: 1.15;
+}
+
+.home-visual-fixed .nma-home-intro .item-list {
+  position: relative;
+  inset: auto;
+  transform: none;
+  margin-inline: auto;
+}
+
+#news .latest-col .img-box img[src*="news-cover.svg"] {
+  width: 100%;
+  object-fit: cover;
+}
+
+#container.main-orange #main-health-informations .con-box-1 {
+  background: rgb(255 255 255 / 68%);
+}
+
+#container.main-orange #main-health-informations .display-col:hover .con-box-1,
+#container.main-orange #main-health-informations .display-col > a:focus-visible .con-box-1 {
+  background: rgb(255 255 255 / 76%);
+}
+
+#container.main-orange #main-health-informations .con-box-1 .con-txt p,
+#container.main-orange #main-health-informations .con-box-1 .ico-more span {
+  color: var(--nma-navy, #17335f);
+}
+
+#container.main-orange #main-health-informations .con-box-1 .ico-more span::after {
+  background: var(--nma-navy, #17335f) url("../css/images/common/ico--more-white.png") no-repeat 7px center;
+}
+
+#container.main-orange #main-health-informations .display-col > a:focus-visible .con-box-1 {
+  outline: 2px solid var(--nma-navy, #17335f);
+  outline-offset: -3px;
+}

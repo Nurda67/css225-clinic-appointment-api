@@ -4,6 +4,16 @@
 
 An English clinic workspace and FastAPI backend. Patients book visits and manage offers, reviews and certificates. Doctors manage their schedules and consultations. Administrators manage shift replacements, publish reviews and approve certificates.
 
+## Assignment 8 · NMA and Clinic Desk
+
+- [NMA website](https://css225-clinic-desk.onrender.com/nma/) is the public-facing frontend. The account menu opens registration or sign-in, and **Appointment** opens the clinic's live doctor directory.
+- [Clinic Desk](https://css225-clinic-desk.onrender.com/clinic) handles registration, booking, and role-specific workflows. It calls FastAPI on the same origin as NMA and uses JWT Bearer tokens for protected requests.
+- [Swagger UI](https://css225-clinic-desk.onrender.com/docs) documents the API. Use fictional data for the coursework. The NMA location photographs are illustrative.
+
+The checked-in `nma_site/` directory contains the NMA frontend and local assets. Key pages such as the home, Clinic, and both laboratory landing pages are ordinary HTML. The `nma-pages/` loader expands the remaining archived articles. FastAPI serves those files at `/nma/`, and the existing Render Blueprint supplies PostgreSQL and applies the Alembic migrations. No additional service or CORS configuration is needed.
+
+To test the integration with local PostgreSQL, start FastAPI as described below and open [NMA locally](http://127.0.0.1:8000/nma/). Register a patient from the account menu, sign in, open **Appointment**, pick a doctor and slot, and confirm the booking under **Appointments**. The same account is used for waitlist offers and requests.
+
 ## Assignment versions
 
 - **Assignment 5** implements the REST API with an in-memory store. Restarting the server resets the demo data. [Assignment 5 source and setup](https://github.com/Nurda67/css225-clinic-appointment-api/tree/b55686f23eaad180df8a47d232069b06a303b106)

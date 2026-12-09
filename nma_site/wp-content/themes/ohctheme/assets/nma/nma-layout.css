@@ -1,0 +1,352 @@
+@import url("./visual-refresh.css");
+
+:root {
+  --nma-navy: #17335f;
+  --nma-blue: #2966b5;
+  --nma-teal: #08767b;
+  --nma-pale-blue: #eef5fc;
+  --nma-line: #d5e2ef;
+}
+
+.nma-demo-notice {
+  margin: 0;
+  padding: 0.55rem 1rem;
+  border-block-end: 1px solid var(--nma-line);
+  background: var(--nma-pale-blue);
+  color: var(--nma-navy);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.nma-demo-notice a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.nma-search-results {
+  padding-block: 4rem;
+  min-block-size: 55vh;
+}
+
+.nma-search-results a,
+.nma-address {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.nma-search-results li {
+  margin-block: 0.75rem;
+}
+
+.nma-form-hint {
+  margin-block: 1rem;
+  font-weight: 600;
+}
+
+.nma-map-address {
+  padding: 1rem;
+  background: var(--nma-pale-blue);
+  color: var(--nma-navy);
+}
+
+[data-nma-count] {
+  font-variant-numeric: tabular-nums;
+}
+
+#container.main-red #main-health-informations .con-box-1 {
+  background: rgb(255 255 255 / 78%);
+}
+
+#container.main-red #main-health-informations .display-col:hover .con-box-1,
+#container.main-red #main-health-informations .display-col > a:focus-visible .con-box-1 {
+  background: rgb(255 255 255 / 88%);
+}
+
+#container.main-red #main-health-informations .con-box-1 .con-txt p,
+#container.main-red #main-health-informations .con-box-1 .ico-more span {
+  color: var(--nma-navy);
+}
+
+#container.main-red #main-health-informations .con-box-1 .ico-more span::after {
+  background-color: var(--nma-navy);
+}
+
+#container.main-red #main-health-informations .display-col > a:focus-visible .con-box-1 {
+  outline: 2px solid var(--nma-navy);
+  outline-offset: -3px;
+}
+
+#container.main-blue :is(#self-test .swiper.clinic-selftest, #news .swiper.news):not(.swiper-initialized) > .swiper-wrapper {
+  display: grid;
+  grid-template-columns: repeat(var(--nma-clinic-columns, 1), minmax(0, 1fr));
+  gap: 20px;
+  height: auto;
+}
+
+#container.main-blue :is(#self-test .swiper.clinic-selftest, #news .swiper.news):not(.swiper-initialized)
+  > .swiper-wrapper > .swiper-slide {
+  width: auto;
+  height: auto;
+  min-width: 0;
+}
+
+#container.main-blue #self-test .selftest-list .img-box {
+  margin-inline: auto;
+}
+
+.nma-help-grid .main-section-title .tit,
+#clinic-doctors .main-section-title .tit {
+  color: var(--nma-navy);
+}
+
+.nma-help-grid .nma-card-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.nma-help-grid .nma-help-card {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.nma-help-grid .nma-help-card .cs-bt {
+  display: flex;
+  height: 100%;
+  color: #fff;
+  text-decoration: none;
+}
+
+.nma-help-grid .nma-help-card .cs-bt .cs-question {
+  position: relative;
+  display: flex;
+  min-block-size: 14rem;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  background: var(--nma-navy);
+}
+
+.nma-help-grid .nma-help-card .cs-bt .cs-question img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.nma-help-grid .nma-help-card .cs-bt .cs-question::after {
+  background: linear-gradient(180deg, rgb(23 51 95 / 73%), rgb(16 39 72 / 96%));
+  pointer-events: none;
+}
+
+.nma-help-grid .nma-help-card .cs-bt .cs-question:hover::after,
+.nma-help-grid .nma-help-card .cs-bt:focus-visible .cs-question::after {
+  background: linear-gradient(180deg, rgb(11 83 86 / 77%), rgb(16 39 72 / 98%));
+}
+
+.nma-help-grid .nma-help-card .cs-bt:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid #fff;
+  outline-offset: -5px;
+}
+
+.nma-help-grid .nma-help-card .cs-bt .cs-question .info-txt {
+  position: relative;
+  inset: auto;
+  width: auto;
+}
+
+.nma-help-grid .nma-help-card .cs-bt .cs-question .info-txt h3,
+.nma-help-grid .nma-help-card .cs-bt .cs-question .info-txt h3:lang(ru) {
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  font-size: clamp(1.05rem, 1.65vw, 1.375rem);
+  line-height: 1.25;
+}
+
+.nma-help-grid .nma-help-card .cs-bt .cs-question .info-txt p {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+#clinic-doctors .doctors {
+  --nma-doctor-width: 100%;
+  --nma-doctor-gap: 16px;
+  position: relative;
+  padding-block-start: 0;
+}
+
+#clinic-doctors .doctors:not(.swiper-initialized) > .swiper-wrapper {
+  display: flex;
+  gap: var(--nma-doctor-gap);
+  block-size: auto;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+#clinic-doctors .doctors:not(.swiper-initialized) > .swiper-wrapper > .swiper-slide {
+  flex: 0 0 var(--nma-doctor-width);
+  min-inline-size: 0;
+  block-size: auto;
+  scroll-snap-align: start;
+}
+
+#clinic-doctors .doctors .img-box {
+  border: 1px solid var(--nma-line);
+  background: #fff;
+}
+
+#clinic-doctors .doctors .img-box img {
+  background: var(--nma-pale-blue);
+}
+
+#clinic-doctors .doctors .img-box .name a:focus-visible {
+  outline: 2px solid var(--nma-blue);
+  outline-offset: 2px;
+}
+
+#clinic-doctors .doctors:not(.swiper-initialized):not([data-nma-carousel-ready])
+  > :is(.swiper-button-prev, .swiper-button-next, .swiper-pagination) {
+  display: none;
+}
+
+#clinic-doctors .doctors:is(.swiper-initialized, [data-nma-carousel-ready]) {
+  padding-block-start: 3.25rem;
+}
+
+#clinic-doctors .doctors:is(.swiper-initialized, [data-nma-carousel-ready])
+  > :is(.swiper-button-prev, .swiper-button-next):not(.swiper-button-lock) {
+  display: flex;
+  inset-block-start: 0;
+  inset-inline-end: auto;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--nma-blue);
+  color: #fff;
+}
+
+#clinic-doctors .doctors > .swiper-button-prev {
+  inset-inline-start: 0;
+}
+
+#clinic-doctors .doctors > .swiper-button-next {
+  inset-inline-start: 48px;
+}
+
+#clinic-doctors .doctors > :is(.swiper-button-prev, .swiper-button-next)::after {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-block-start: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  content: "";
+  transform: rotate(45deg);
+}
+
+#clinic-doctors .doctors > .swiper-button-prev::after {
+  transform: rotate(-135deg);
+}
+
+#clinic-doctors .doctors > :is(.swiper-button-prev, .swiper-button-next):is(
+  .swiper-button-disabled, [aria-disabled="true"]
+) {
+  opacity: 0.45;
+  cursor: default;
+}
+
+#clinic-doctors .doctors > .swiper-pagination:not(.swiper-pagination-lock) {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding-block: 0.25rem;
+}
+
+#clinic-doctors .doctors .swiper-pagination-bullet {
+  display: inline-grid;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 1;
+}
+
+#clinic-doctors .doctors .swiper-pagination-bullet::before {
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  border-radius: 50%;
+  background: #7088a5;
+  content: "";
+}
+
+#clinic-doctors .doctors .swiper-pagination-bullet-active::before {
+  background: var(--nma-teal);
+}
+
+#clinic-doctors .doctors > :is(.swiper-button-prev, .swiper-button-next):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -5px;
+}
+
+#clinic-doctors .doctors .swiper-pagination-bullet:focus-visible {
+  outline: 2px solid var(--nma-navy);
+  outline-offset: 2px;
+}
+
+@media (min-width: 576px) {
+  #container.main-blue :is(#self-test .clinic-selftest, #news .news) {
+    --nma-clinic-columns: 2;
+  }
+
+  .nma-help-grid .nma-card-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #clinic-doctors .doctors {
+    --nma-doctor-width: calc((100% - var(--nma-doctor-gap)) / 2);
+  }
+}
+
+@media (min-width: 768px) {
+  #container.main-blue :is(#self-test .clinic-selftest, #news .news) {
+    --nma-clinic-columns: 3;
+  }
+
+  #clinic-doctors .doctors {
+    --nma-doctor-width: calc((100% - 2 * var(--nma-doctor-gap)) / 3);
+  }
+}
+
+@media (min-width: 992px) {
+  #container.main-blue #news .news {
+    --nma-clinic-columns: 4;
+  }
+
+  .nma-help-grid .nma-card-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  #clinic-doctors .doctors {
+    --nma-doctor-width: calc((100% - 3 * var(--nma-doctor-gap)) / 4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nma-help-grid .nma-help-card .cs-bt .cs-question img,
+  .nma-help-grid .nma-help-card .cs-bt .cs-question:hover img {
+    transform: none;
+    transition: none;
+  }
+}

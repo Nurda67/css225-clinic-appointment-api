@@ -100,7 +100,9 @@ function paintNavigation() {
 function paintAccount() {
     workspace.classList.toggle("guest", !user);
     sidebar.hidden = !user;
-    accountActions.replaceChildren();
+    const publicSite = element("a", "NMA Website", "button");
+    publicSite.href = "/nma/";
+    accountActions.replaceChildren(publicSite);
     if (user) {
         accountActions.append(
             element("span", user.name, "account-name"),
@@ -207,8 +209,32 @@ function authenticate(register) {
         notice(register ? "Your patient account is ready." : "Signed in.");
         clearInterval(noticeRefresh);
         noticeRefresh = setInterval(refreshUnread, 12000);
-        await Promise.all([showPage(rolePages[user.role]?.[0] || "directory"), refreshUnread()]);
+        const destination = window.location.hash === "#doctors"
+            ? "directory"
+            : rolePages[user.role]?.[0] || "directory";
+        await Promise.all([showPage(destination), refreshUnread()]);
+    }, (inputs) => {
+        (register ? inputs.name : inputs.email).autofocus = true;
     });
+}
+
+function openClinicLink() {
+    const link = window.location.hash;
+    if (link === "#doctors") {
+        closeDialog();
+        if (activePage === "directory") {
+            screen.focus();
+            return;
+        }
+        return showPage("directory");
+    }
+    if (link === "#appointments" && rolePages[user?.role]?.includes("appointments")) {
+        closeDialog();
+        return showPage("appointments");
+    }
+    if (!user && ["#login", "#register", "#appointments"].includes(link)) {
+        authenticate(link === "#register");
+    }
 }
 
 function chooseSlot({doctorId, title, actionLabel, path, method = "POST", firstDay, lastDay, allowWaitlist = false, success}) {
@@ -400,3 +426,5 @@ const context = {
 
 paintAccount();
 showPage("directory", false);
+openClinicLink();
+window.addEventListener("hashchange", openClinicLink);
