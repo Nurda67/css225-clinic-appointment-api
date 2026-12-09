@@ -2,7 +2,6 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from json import dumps
-from re import search
 from threading import Barrier
 import unittest
 from pathlib import Path
@@ -102,23 +101,64 @@ class ClinicApiTests(unittest.TestCase):
     def slots(self, date="2026-11-16", doctor_id=3):
         return self.client.get(f"/doctors/{doctor_id}/slots", params={"date": date})
 
-    def test_clinic_loads_assets_from_one_version(self):
-        response = self.client.get("/clinic")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.headers["cache-control"], "no-store")
-        styles = search(r'href="(/clinic-assets/[0-9a-f]{12})/styles\.css"', response.text)
-        self.assertIsNotNone(styles, response.text)
-        prefix = styles.group(1)
-        self.assertIn(f'src="{prefix}/app.js"', response.text)
-        for filename in ("styles.css", "app.js", "appointments.js", "administration.js", "ui.js", "clinic-consultation.webp"):
-            with self.subTest(asset=filename):
-                versioned = self.client.get(f"{prefix}/{filename}")
-                original = self.client.get(f"/clinic-assets/{filename}")
-                self.assertEqual(versioned.status_code, 200)
-                self.assertEqual(versioned.content, original.content)
+    def test_nma_pages_and_api_share_the_same_origin(self):
+        for route, marker in (
+            ("/", "nma-home-intro"),
+            ("/clinic/", "clinic-doctors"),
+            ("/account/", "nma-account.js"),
+            ("/sign-in-email.html", "form-signin"),
+            ("/clinic/clinic-reservation/", "list-type-clinic-reservation"),
+        ):
+            with self.subTest(route=route):
+                response = self.client.get(route)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.headers["cache-control"], "no-cache")
+                self.assertIn(marker, response.text)
+                self.assertFalse("private_key" in response.text.lower())
+        self.assertEqual(
+            self.client.get("/wp-content/themes/ohctheme/assets/nma/nma-account.js").status_code,
+            200,
+        )
+        self.expect(self.client.get("/appointments"), 401)
+
+    def test_browser_session_persists_for_all_roles_and_clears_on_logout(self):
+        origin = {"Origin": "https://testserver"}
+        with TestClient(self.app, base_url="https://testserver") as browser:
+            for email, role in (
+                ("patient@example.com", "patient"),
+                ("doctor@example.com", "doctor"),
+                ("admin@example.com", "admin"),
+            ):
+                with self.subTest(role=role):
+                    body = {"email": email, "password": DEMO_PASSWORD}
+                    self.expect(browser.post("/auth/session", json=body), 403)
+                    response = browser.post("/auth/session", headers=origin, json=body)
+                    self.assertEqual(self.expect(response, 200)["role"], role)
+                    cookie = response.headers["set-cookie"].lower()
+                    for attribute in ("httponly", "secure", "samesite=strict", "path=/"):
+                        self.assertIn(attribute, cookie)
+                    self.assertEqual(browser.get("/account/").status_code, 200)
+                    self.assertEqual(browser.get("/clinic/").status_code, 200)
+                    self.assertEqual(browser.get("/account/").status_code, 200)
+                    self.assertEqual(self.expect(browser.get("/auth/me"), 200)["role"], role)
+                    self.assertEqual(browser.get("/notifications").headers["cache-control"], "private, no-store")
+                    self.expect(browser.delete("/auth/session", headers={"Origin": "https://other.test"}), 403)
+                    self.expect(browser.delete("/auth/session", headers=origin), 204)
+                    self.expect(browser.get("/auth/me"), 401)
+
+    def test_cookie_mutations_require_the_nma_origin(self):
+        origin = {"Origin": "https://testserver"}
+        credentials = {"email": "patient@example.com", "password": DEMO_PASSWORD}
+        starts_at = datetime(2026, 11, 16, 9, 0, tzinfo=CLINIC_TZ).isoformat()
+        payload = {"doctor_id": DOCTOR_ID, "starts_at": starts_at}
+        with TestClient(self.app, base_url="https://testserver") as browser:
+            self.expect(browser.post("/auth/session", json=credentials, headers=origin), 200)
+            self.expect(browser.post("/appointments", json=payload), 403)
+            self.expect(browser.post("/appointments", json=payload, headers={"Origin": "https://other.test"}), 403)
+            self.expect(browser.post("/appointments", json=payload, headers=origin), 201)
 
     def test_docs_and_openapi(self):
-        self.expect(self.client.get("/"), 200)
+        self.expect(self.client.get("/api"), 200)
         docs = self.client.get("/docs")
         self.assertEqual(docs.status_code, 200)
         self.assertIn("SwaggerUIBundle", docs.text)
@@ -686,6 +726,24 @@ class ClinicApiTests(unittest.TestCase):
         with self.database.session_factory.begin() as session:
             seed_demo_data(session, demo_password=DEMO_PASSWORD, include_visit=False)
         self.expect(self.book(), 201)
+
+    def test_waitlist_upgrade_to_0004_keeps_0003_entries(self):
+        self.migrate("0003_clinic_workflows", downgrade=True)
+        with self.database.engine.begin() as connection:
+            existing_id = connection.execute(
+                text("INSERT INTO waitlist_entries (doctor_id, patient_id, day) "
+                     "VALUES (:doctor, :patient, :day) RETURNING id"),
+                {"doctor": DOCTOR_ID, "patient": PATIENT_ID, "day": self.now.date()},
+            ).scalar_one()
+
+        self.migrate("0004_waitlist_requested_time")
+        with self.database.engine.connect() as connection:
+            self.assertEqual(connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one(),
+                             "0004_waitlist_requested_time")
+        entries = self.expect(self.client.get("/waitlist", headers=self.auth(PATIENT_ID)), 200)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["id"], existing_id)
+        self.assertIsNone(entries[0]["requested_start"])
 
     def test_auth_migration_preserves_existing_accounts_and_appointments(self):
         appointment = self.expect(self.book(), 201)

@@ -1,25 +1,25 @@
-# Clinic Desk
+# NMA · Clinic Desk API
 
-[Open Clinic Desk on Render](https://css225-clinic-desk.onrender.com/clinic)
+[Open NMA on Render](https://css225-clinic-desk.onrender.com/)
 
-An English clinic workspace and FastAPI backend. Patients book visits and manage offers, reviews and certificates. Doctors manage their schedules and consultations. Administrators manage shift replacements, publish reviews and approve certificates.
+NMA uses the Clinic Desk FastAPI backend. Patients book visits and manage offers, reviews and certificates. Doctors manage their schedules and consultations. Administrators manage shift replacements, publish reviews and approve certificates.
 
 ## Assignment 8 · NMA and Clinic Desk
 
-- [NMA website](https://css225-clinic-desk.onrender.com/nma/) is the public-facing frontend. The account menu opens registration or sign-in, and **Appointment** opens the clinic's live doctor directory.
-- [Clinic Desk](https://css225-clinic-desk.onrender.com/clinic) handles registration, booking, and role-specific workflows. It calls FastAPI on the same origin as NMA and uses JWT Bearer tokens for protected requests.
+- [NMA website](https://css225-clinic-desk.onrender.com/) opens registration and sign-in from the account menu. **Appointment** opens the clinic's live directory and available visit times.
+- [NMA account](https://css225-clinic-desk.onrender.com/account/) opens the workspace for the signed-in role. NMA uses the Clinic Desk JWT in an HttpOnly cookie. Reloading or following links on NMA keeps the session until sign-out or token expiry. API clients can continue to use JWT Bearer authentication.
 - [Swagger UI](https://css225-clinic-desk.onrender.com/docs) documents the API. Use fictional data for the coursework. The NMA location photographs are illustrative.
 
-The checked-in `nma_site/` directory contains the NMA frontend and local assets. Key pages such as the home, Clinic, and both laboratory landing pages are ordinary HTML. The `nma-pages/` loader expands the remaining archived articles. FastAPI serves those files at `/nma/`, and the existing Render Blueprint supplies PostgreSQL and applies the Alembic migrations. No additional service or CORS configuration is needed.
+The checked-in `nma_site/` directory contains the NMA frontend and local assets. Key pages such as the home, Clinic, Appointment and the account are ordinary HTML. The `nma-pages/` loader expands the remaining archived articles. FastAPI serves the site from `/` alongside the API and Swagger. The existing Render Blueprint supplies PostgreSQL and applies the Alembic migrations.
 
-To test the integration with local PostgreSQL, start FastAPI as described below and open [NMA locally](http://127.0.0.1:8000/nma/). Register a patient from the account menu, sign in, open **Appointment**, pick a doctor and slot, and confirm the booking under **Appointments**. The same account is used for waitlist offers and requests.
+To test the integration with local PostgreSQL, start FastAPI as described below and open [NMA locally](http://127.0.0.1:8000/). Register a patient from the account menu, open **Appointment**, pick a doctor and slot, and confirm the booking under **My Account**. Refresh the account and open it again from a public page. Sign out and verify that the account asks you to sign in.
 
 ## Assignment versions
 
 - **Assignment 5** implements the REST API with an in-memory store. Restarting the server resets the demo data. [Assignment 5 source and setup](https://github.com/Nurda67/css225-clinic-appointment-api/tree/b55686f23eaad180df8a47d232069b06a303b106)
 - **Assignment 6** added PostgreSQL, SQLAlchemy, and Alembic. [Assignment 6 source](https://github.com/Nurda67/css225-clinic-appointment-api/tree/89c780b)
 - **Assignment 7** adds registration, email and password login, and JWT permissions. The clinic workspace uses those same accounts and permissions.
-- **Assignment 8** integrates registration, sign-in, booking and role-specific workspaces in `/clinic` and adds the Render deployment configuration.
+- **Assignment 8** integrates registration, sign-in, booking and role-specific workspaces into NMA and includes the Render deployment configuration.
 
 To open the in-memory version in a separate folder, run this command from the Git repository. Then follow the README in that folder.
 
@@ -31,9 +31,9 @@ git worktree add --detach ../Assignment_5_InMemory b55686f
 
 The [Render Blueprint](render.yaml) runs FastAPI and the browser interface from the same service. It provisions a private PostgreSQL database in the same region, supplies `DATABASE_URL`, and generates `JWT_SECRET` and `DEMO_PASSWORD` in Render.
 
-1. In Render, create a Blueprint from this repository and select the branch with `render.yaml`.
-2. Review the free web and PostgreSQL plans. The app applies the Alembic migrations and seeds fictional accounts when it starts. The health check calls `/specialties` to check that the app can query PostgreSQL.
-3. Open `/clinic` on the web service's HTTPS URL. Register a patient account and book a future slot. Team members with access to the service environment can use `DEMO_PASSWORD` for the fictional doctor and administrator accounts listed below.
+1. Confirm that the existing `css225-clinic-desk` web service tracks the intended branch. Deploy the release from that service.
+2. The app applies the Alembic migrations through `0004_waitlist_requested_time` and seeds fictional accounts when it starts. The health check calls `/specialties` to check that the app can query PostgreSQL.
+3. Open `/` on the web service's HTTPS URL. Register a patient account and book a future slot. Team members with access to the service environment can use the seeded doctor and administrator credentials for role-specific testing.
 
 Use this deployment with fictional data. Free Render PostgreSQL expires after 30 days. [Render free plans](https://render.com/docs/free#free-render-postgres)
 
@@ -77,7 +77,7 @@ Run the demo seed to create fictional patient, doctor and administrator accounts
 
 On Windows environments that require the installed PostgreSQL client libraries, use the optional `PSYCOPG_IMPL=python` and `POSTGRES_BIN` settings in `.env.example`. Set `POSTGRES_BIN` to the actual PostgreSQL `bin` folder. `DISABLE_SQLALCHEMY_CEXT_RUNTIME=1` provides the optional pure-Python SQLAlchemy fallback.
 
-Open [Clinic Desk](http://127.0.0.1:8000/clinic) for the browser workspace. The API is documented in [Swagger UI](http://127.0.0.1:8000/docs) and the [OpenAPI schema](http://127.0.0.1:8000/openapi.json).
+Open [NMA](http://127.0.0.1:8000/) for the website or [My Account](http://127.0.0.1:8000/account/) for the workspace. The API is documented in [Swagger UI](http://127.0.0.1:8000/docs) and the [OpenAPI schema](http://127.0.0.1:8000/openapi.json).
 
 ### Update an existing installation
 
@@ -90,13 +90,13 @@ Keep the database settings and JWT key in your existing `.env`. From the reposit
 .\.venv\Scripts\python.exe -m uvicorn app.main:app
 ```
 
-The current migration is `0003_clinic_workflows`. It adds workflow records and appointment fields alongside the existing clinic data. ReportLab generates attendance PDFs and is installed from `requirements.txt`.
+The current migration is `0004_waitlist_requested_time`. It adds an optional preferred time to the waitlist from `0003_clinic_workflows`. ReportLab generates attendance PDFs and is installed from `requirements.txt`.
 
 ## Sign in
 
-Select **Sign In** in Clinic Desk and use a demo account below. **Register** creates a patient account. The email must be unique, and the password must be 8 to 128 characters.
+Select **Account → Sign In** in the NMA header and use a demo account below. **Register** creates a patient account. The email must be unique, and the password must be 8 to 128 characters.
 
-In Swagger, the equivalent operations are `POST /auth/register` and `POST /auth/login`. Copy `access_token` from the login response and paste it into **Authorize**. Swagger adds the `Bearer` prefix. Use **Sign Out** in Clinic Desk or log out in the Swagger authorization dialog before switching accounts.
+In Swagger, the equivalent operations are `POST /auth/register` and `POST /auth/login`. Copy `access_token` from the login response and paste it into **Authorize**. Swagger adds the `Bearer` prefix. Use **Sign Out** in the NMA account or log out in the Swagger authorization dialog before switching accounts.
 
 | Demo role | User ID | Email |
 | --- | --- | --- |
@@ -112,12 +112,12 @@ The demo accounts use the password you chose during their first seed. Passwords 
 
 Dates and slots use clinic time (UTC+05:00). The demo doctors initially work weekdays. Use one of their future slots for booking scenarios. On a newly seeded database, the sample past booking belongs to the first patient and the general practice doctor. Use that booking to exercise completed-visit workflows, and use a separate started booking to demonstrate a no-show.
 
-1. **Reschedule and accept a waitlist offer.** As the first patient, open **Find a Doctor**, choose **View Availability** for the general practice doctor and book a time. As the second patient, open the same doctor and date. Under **Booked Times**, select **Wait for** followed by the time you want. Use **Join Day Waitlist** if any time that day works for you. Sign in again as the first patient and use **Reschedule** under **Appointments** to move the visit to another time. As the second patient, open **Notifications**, find the offer and accept it. The released slot goes first to the earliest eligible waitlist member. Availability is checked again on acceptance.
-2. **Record attendance and complete a consultation.** As the patient, fill in the intake questionnaire for a booked visit under **Appointments**. As the assigned doctor, open the questionnaire and record attendance once the visit starts. Select **Mark Arrived** and then **Complete Visit** to save the consultation result to the patient's history. For a missed visit, choose **Mark No-Show**. No-show is a final status and the visit stays outside the completion, review and certificate workflows.
-3. **Link a follow-up.** As the assigned doctor, recommend a follow-up on a completed visit and choose a date range. As its patient, open the recommendation from **Notifications** or **Requests** and book a free slot with the same doctor within the recommended dates. The new appointment links to the original consultation. Use **View Previous Consultation** on the follow-up appointment.
-4. **Confirm a shift replacement.** Prepare a second General Practice doctor because the two seeded doctors have different specialties. In Swagger, sign in as the administrator and use `POST /doctors` to create the second doctor with `specialty_id=1`, a unique email and a password. Sign in as that doctor and use `PUT /doctors/me/schedule/{weekday}` to set hours matching the original doctor's booked times. Monday is `0` and Sunday is `6`. With a future visit on the original doctor's schedule, sign in as the administrator and open **Shift Replacements**. Select the original doctor, replacement doctor and date. Both doctors must have the same specialty, and every affected visit must have a matching free slot with the replacement. As the patient, open the offer under **Notifications** or **Requests** and choose **Confirm Replacement**. The appointment keeps its time and moves to the replacement doctor's schedule after confirmation.
-5. **Moderate a review.** As the patient, submit a rating of 1 to 5 on a completed visit. Each visit allows one review. As the administrator, open **Review Moderation** and publish it. The review and the updated average appear on the doctor's card under **Find a Doctor**.
-6. **Approve and download proof of attendance.** As the patient, select **Request Proof of Attendance** for a completed visit. As the administrator, open **Certificates** and approve the request. The patient can then download the PDF from their **Requests**. It lists the patient, doctor and visit time.
+1. **Reschedule and accept a waitlist offer.** As the first patient, book a time from **Appointment**. As the second patient, open the same doctor and date, select the booked time and join the waitlist. The first patient moves the visit under **Appointments**. The second patient accepts the offer under **Waitlist and replacements**.
+2. **Record attendance and complete a consultation.** The patient fills in the intake questionnaire under **Appointments**. Once the visit starts, the assigned doctor views the answers, marks attendance and records the consultation in their account. For a missed visit, mark it as a no-show.
+3. **Link a follow-up.** The doctor recommends a date range for a completed visit. The patient books a free time within that range under **Consultations**. The new appointment links to the original consultation.
+4. **Confirm a shift replacement.** The administrator creates a second doctor in the same specialty. The replacement doctor sets working hours that cover the original doctor's booked times. The administrator proposes a replacement, and the patient confirms the offer under **Waitlist and replacements**.
+5. **Moderate a review.** The patient submits a rating under **Reviews and certificates**. The administrator publishes the review. Guests can read it from the doctor's entry under **Appointment**.
+6. **Approve and download proof of attendance.** The patient requests a certificate under **Reviews and certificates**. The administrator approves it, and the patient downloads the PDF from that same section.
 
 ## Endpoints
 

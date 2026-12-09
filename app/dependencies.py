@@ -1,10 +1,11 @@
 from collections.abc import Callable, Iterator
 from typing import Annotated
 
-from fastapi import Depends, Path, Request
+from fastapi import Depends, Path, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.browser_session import SESSION_COOKIE, require_same_origin
 from app.domain import Role
 from app.errors import DomainError
 from app.models import User
@@ -30,16 +31,24 @@ ResourceId = Annotated[int, Path(gt=0)]
 
 def get_current_user(
     request: Request,
+    response: Response,
     session: DatabaseSession,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> User:
-    if credentials is None:
-        raise DomainError(401, "authentication_required", "Provide a bearer token.")
+    if credentials is not None:
+        token = credentials.credentials
+    else:
+        token = request.cookies.get(SESSION_COOKIE)
+        if not token:
+            raise DomainError(401, "authentication_required", "Sign in or provide a bearer token.")
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            require_same_origin(request)
 
-    user_id = get_token_user_id(credentials.credentials, request.app.state.jwt_secret)
+    user_id = get_token_user_id(token, request.app.state.jwt_secret)
     user = session.get(User, user_id)
     if user is None or user.email is None:
         raise DomainError(401, "invalid_token", "The bearer token is invalid or expired.")
+    response.headers["Cache-Control"] = "private, no-store"
     return user
 
 

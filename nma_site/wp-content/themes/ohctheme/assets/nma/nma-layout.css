@@ -1,4 +1,6 @@
 @import url("./visual-refresh.css");
+@import url("./nma-entry.css");
+@import url("./nma-account.css");
 
 :root {
   --nma-navy: #17335f;

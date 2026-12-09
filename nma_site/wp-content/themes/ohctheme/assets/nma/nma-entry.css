@@ -1,0 +1,158 @@
+.nma-entry-form .form-group {
+  margin-block-end: 1rem;
+}
+
+.nma-entry-form .text-muted,
+.nma-entry-form .link-group {
+  margin-block: 1rem;
+}
+
+.nma-entry-status:not(:empty) {
+  margin-block: 0.75rem;
+  color: var(--nma-navy);
+}
+
+.nma-entry-status[data-error="true"] {
+  color: #a12230;
+}
+
+.nma-live-catalog {
+  margin-block: 2rem 3rem;
+  scroll-margin-top: 8rem;
+}
+
+.nma-directory-filter,
+.nma-booking-actions,
+.nma-booking-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem;
+}
+
+.nma-directory-filter {
+  align-items: end;
+  margin-block: 1.25rem;
+}
+
+.nma-entry-field {
+  display: grid;
+  gap: 0.4rem;
+  min-inline-size: 0;
+  font-weight: 650;
+}
+
+.nma-directory-filter .nma-entry-field {
+  flex: 1 1 13rem;
+}
+
+.nma-entry-field .form-control {
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+}
+
+.nma-directory-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 1.25rem;
+}
+
+.nma-directory-card {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  margin: 0;
+  padding: 1.125rem;
+  border: 1px solid var(--nma-line);
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.nma-directory-card .entry-card-thumb {
+  inline-size: 100%;
+  margin: 0;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  border-radius: 0.625rem;
+  background: var(--nma-pale-blue);
+}
+
+.nma-directory-card .entry-card-thumb img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.nma-directory-card .entry-card-content {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.nma-directory-card h3,
+.nma-directory-card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.nma-directory-card .btn {
+  justify-self: start;
+  white-space: normal;
+  text-align: start;
+}
+
+.nma-directory-archive {
+  margin-block: 2rem 1rem;
+}
+
+.nma-booking-dialog {
+  width: min(38rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 4vw, 2rem);
+  overflow: auto;
+  border: 1px solid var(--nma-line);
+  border-radius: 0.875rem;
+  background: #fff;
+  color: var(--nma-navy);
+}
+
+.nma-booking-dialog::backdrop {
+  background: rgb(16 34 56 / 55%);
+}
+
+.nma-booking-heading {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nma-booking-heading h2,
+.nma-booking-specialty {
+  margin: 0;
+}
+
+.nma-booking-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1.25rem;
+}
+
+.nma-booking-reviews ul {
+  margin-block: 0.75rem 0;
+  padding-inline-start: 1.5rem;
+}
+
+.nma-booking-reviews li + li {
+  margin-block-start: 0.55rem;
+}
+
+.nma-booking-dialog [hidden],
+.mysignin [hidden] {
+  display: none !important;
+}
+
+.nma-directory-filter :focus-visible,
+.nma-live-catalog button:focus-visible,
+.nma-booking-dialog :focus-visible {
+  outline: 2px solid var(--nma-blue);
+  outline-offset: 3px;
+}

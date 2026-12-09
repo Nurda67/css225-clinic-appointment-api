@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'self'">
+  <meta name="robots" content="noindex">
+  <title>My Account · NMA</title>
+  <link rel="icon" href="/wp-content/themes/ohctheme/assets/nma/icon.svg">
+  <link rel="stylesheet" href="/wp-content/themes/ohctheme/assets/css/ohc-style.css@ver=1.0.11.css">
+  <link rel="stylesheet" href="/wp-content/themes/ohctheme/assets/nma/nma-layout.css">
+  <script type="module" src="/wp-content/themes/ohctheme/assets/nma/nma-account.js"></script>
+</head>
+<body class="nma-account-page">
+  <a class="nma-account-skip" href="#nma-account">Skip to content</a>
+  <header class="nma-account-header">
+    <div class="nma-account-width nma-account-top">
+      <a class="nma-account-logo" href="/" aria-label="NMA home">
+        <img src="/wp-content/themes/ohctheme/assets/images/site-logo.svg" alt="NMA" width="172" height="44">
+      </a>
+      <nav class="nma-account-nav" aria-label="NMA navigation">
+        <a href="/index.html@p=160.html">LAB for Patient</a>
+        <a href="/index.html@p=188.html">LAB for Doctor</a>
+        <a href="/clinic/">Clinic</a>
+        <a href="/index.html@p=166.html">Self-Test</a>
+      </nav>
+      <button class="btn nma-action nma-secondary" type="button" id="nma-sign-out" hidden>Sign Out</button>
+    </div>
+  </header>
+  <main class="nma-account-width" id="nma-account">
+    <div class="nma-account-heading">
+      <div>
+        <h1>My Account</h1>
+        <p id="nma-account-profile"></p>
+      </div>
+      <a class="btn nma-action" href="/clinic/clinic-reservation/">Appointment</a>
+    </div>
+    <p class="nma-account-status" id="nma-account-status" role="status"></p>
+    <div id="nma-account-panel"></div>
+    <noscript>Enable JavaScript to open your NMA account.</noscript>
+  </main>
+  <footer class="nma-account-footer">
+    <div class="nma-account-width">NMA · Educational demonstration</div>
+  </footer>
+</body>
+</html>

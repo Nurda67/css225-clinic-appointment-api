@@ -2567,7 +2567,6 @@
     //             const g_recaptcha = wp_ohc.g.recaptcha;
     //
     //             if (
-    //                 g_recaptcha.hasOwnProperty('private_key') &&
     //                 g_recaptcha.hasOwnProperty('site_key')
     //             ) {
     //                 const site_key = g_recaptcha.site_key;

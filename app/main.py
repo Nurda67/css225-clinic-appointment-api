@@ -1,9 +1,4 @@
-from hashlib import sha256
-from pathlib import Path
-
 from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
-from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import IntegrityError, OperationalError
 from starlette.exceptions import HTTPException
@@ -29,7 +24,7 @@ def create_app(database: Database | None = None) -> FastAPI:
         version="4.0.0",
         description=(
             "Find doctors, book appointments, and manage clinic schedules. "
-            "Open /clinic for the clinic desk or /docs for the API."
+            "Open / for the NMA website or /docs for the API."
         ),
         responses={422: {"model": ErrorResponse, "description": "Invalid request"}},
     )
@@ -44,28 +39,9 @@ def create_app(database: Database | None = None) -> FastAPI:
     application.add_exception_handler(IntegrityError, handle_integrity_error)
     application.add_exception_handler(OperationalError, handle_database_error)
 
-    @application.get("/", tags=["Service"])
+    @application.get("/api", tags=["Service"])
     def root() -> dict[str, str]:
         return {"service": "Clinic Appointment API", "docs": "/docs"}
-
-    web_dir = Path(__file__).resolve().parent / "web"
-    assets_hash = sha256()
-    for path in sorted(web_dir.rglob("*")):
-        if path.is_file():
-            assets_hash.update(path.relative_to(web_dir).as_posix().encode("utf-8"))
-            assets_hash.update(path.read_bytes())
-    asset_prefix = f"/clinic-assets/{assets_hash.hexdigest()[:12]}"
-    clinic_html = (web_dir / "index.html").read_text(encoding="utf-8")
-    clinic_html = clinic_html.replace("/clinic-assets/", f"{asset_prefix}/")
-
-    # Keep the HTML and its assets on the same release after a deploy.
-    assets = StaticFiles(directory=web_dir)
-    application.mount(asset_prefix, assets, name="versioned-clinic-assets")
-    application.mount("/clinic-assets", assets, name="clinic-assets")
-
-    @application.get("/clinic", include_in_schema=False)
-    def clinic() -> HTMLResponse:
-        return HTMLResponse(clinic_html, headers={"Cache-Control": "no-store"})
 
     application.include_router(auth.router)
     application.include_router(schedule.router)

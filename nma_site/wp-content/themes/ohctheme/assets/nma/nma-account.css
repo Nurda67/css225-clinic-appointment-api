@@ -1,0 +1,238 @@
+.nma-account-page {
+  min-height: 100vh;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--nma-navy);
+  background: #f6f9fc;
+}
+
+.nma-account-width {
+  width: min(100% - 2rem, 1280px);
+  margin-inline: auto;
+}
+
+.nma-account-header {
+  background: #fff;
+  border-bottom: 1px solid var(--nma-line);
+}
+
+.nma-account-top,
+.nma-account-heading,
+.nma-account-nav,
+.nma-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.nma-account-top {
+  padding-block: 1rem;
+}
+
+.nma-account-logo {
+  display: inline-flex;
+  align-items: center;
+}
+
+.nma-account-logo img {
+  display: block;
+  width: 138px;
+  height: auto;
+}
+
+.nma-account-nav {
+  flex: 1 0 auto;
+  color: #233a51;
+}
+
+.nma-account-nav a {
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--nma-line);
+  border-radius: 2rem;
+  line-height: 1.25;
+}
+
+.nma-account-nav a:hover {
+  color: var(--nma-teal);
+  border-color: var(--nma-teal);
+}
+
+.nma-account-heading {
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.nma-account-heading h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 3.4rem);
+  color: var(--nma-navy);
+}
+
+.nma-account-heading p {
+  margin: 0.5rem 0 0;
+  color: #44617c;
+}
+
+.nma-account-page #nma-account {
+  flex: 1;
+  padding-block: clamp(2rem, 5vw, 4rem);
+  scroll-margin-top: 1rem;
+}
+
+.nma-account-section {
+  margin-block: 1rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--nma-line);
+  border-radius: 1rem;
+  background: white;
+  overflow-wrap: anywhere;
+}
+
+.nma-account-section h2 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.3rem, 2vw, 1.65rem);
+  color: var(--nma-navy);
+}
+
+.nma-account-card {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--nma-line);
+  border-radius: 0.75rem;
+}
+
+.nma-account-card h3,
+.nma-account-card p {
+  margin: 0;
+}
+
+.nma-account-list {
+  margin-block: 0.75rem;
+}
+
+.nma-account-form {
+  display: grid;
+  align-items: start;
+  gap: 0.85rem;
+  margin-block: 0.75rem;
+}
+
+.nma-account-form > :is(button, .btn) {
+  justify-self: start;
+}
+
+.nma-account-field {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 36rem;
+  font-weight: 600;
+}
+
+.nma-account-field :is(input, select, textarea) {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #9aacc0;
+  border-radius: 0.45rem;
+  color: #18334f;
+  background: white;
+  font: inherit;
+  font-weight: 400;
+}
+
+.nma-account-field select {
+  appearance: auto;
+}
+
+.nma-account-field textarea {
+  min-height: 5rem;
+}
+
+.nma-account-page .nma-action {
+  display: inline-flex;
+  min-height: 2.5rem;
+  justify-content: center;
+  align-items: center;
+  padding: 0.48rem 0.95rem;
+  border: 1px solid var(--nma-teal);
+  border-radius: 2rem;
+  color: #fff;
+  background: var(--nma-teal);
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.nma-account-page .nma-action:hover:not(:disabled) {
+  background: #06646a;
+}
+
+.nma-account-page .nma-action.nma-secondary {
+  color: var(--nma-teal);
+  background: #fff;
+}
+
+.nma-account-page .nma-action.nma-secondary:hover:not(:disabled),
+.nma-account-page .nma-action[aria-pressed="true"] {
+  color: var(--nma-navy);
+  background: var(--nma-pale-blue);
+}
+
+.nma-account-page .nma-action:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.nma-account-page :focus-visible {
+  outline: 2px solid var(--nma-blue);
+  outline-offset: 3px;
+}
+
+.nma-account-page [hidden] {
+  display: none !important;
+}
+
+.nma-account-status {
+  margin-block: 0.5rem;
+  font-weight: 600;
+}
+
+.nma-account-status:empty {
+  display: none;
+}
+
+.nma-account-status[data-error="true"] {
+  color: #a32335;
+}
+
+.nma-account-skip {
+  position: absolute;
+  z-index: 10;
+  inset: 0.5rem auto auto 0.5rem;
+  padding: 0.75rem;
+  background: #fff;
+  transform: translateY(-150%);
+}
+
+.nma-account-skip:focus {
+  transform: none;
+}
+
+.nma-account-footer {
+  padding-block: 1rem;
+  background: var(--nma-navy);
+  color: #fff;
+}
+
+@media (max-width: 560px) {
+  .nma-account-nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .nma-account-top {
+    justify-content: space-between;
+  }
+}

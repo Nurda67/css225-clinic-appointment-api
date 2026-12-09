@@ -12,88 +12,24 @@
     };
     const text = labels[locale] || labels.en;
 
-    const clinicDesk = new URL(
-        "/clinic",
-        siteRoot.pathname === "/nma/" ? siteRoot.origin : "https://css225-clinic-desk.onrender.com"
-    );
-    const accountRoute = /(?:^|\/)(sign-in(?:-email)?|sign-up)(?:\.1)?(?:\.html|\/index\.html(?:@[^/]*)?|\/)?$/i;
-    const bookingRoute = /(?:^|\/)index\.html@p=(?:120|325|2917|3079)\.html$/i;
-    const registrationLabels = {
-        en: "Create account",
-        ru: "Создать аккаунт",
-        kk: "Тіркелу",
-        ko: "가입하기",
-    };
-    const accountLabels = { en: "Account", ru: "Аккаунт", kk: "Аккаунт", ko: "계정" };
-
-    function clinicLink(panel) {
-        return clinicDesk.href + "#" + panel;
-    }
-
-    function clinicPanel(url) {
-        if (url.origin !== siteRoot.origin) return null;
-        const path = url.pathname.replace(/%40/gi, "@").replace(/%3d/gi, "=");
-        const account = path.match(accountRoute);
-        if (account) return account[1].toLowerCase() === "sign-up" ? "register" : "login";
-        return bookingRoute.test(path) ? "doctors" : null;
-    }
-
-    const currentPanel = clinicPanel(new URL(location.href));
-    if (currentPanel) {
-        location.replace(clinicLink(currentPanel));
-        return;
-    }
-
-    document.querySelectorAll("a[href]").forEach((link) => {
-        const panel = clinicPanel(link);
-        if (panel) link.href = clinicLink(panel);
-    });
-
-    document.querySelectorAll(".mysignin").forEach((menu, index) => {
-        const item = document.createElement("li");
-        item.className = "item-menu";
-        const link = document.createElement("a");
-        link.href = clinicLink("register");
-        link.textContent = registrationLabels[locale] || registrationLabels.en;
-        item.append(link);
-        const firstItem = menu.querySelector("li");
-        if (firstItem) firstItem.after(item);
-        else menu.append(item);
-
-        const container = menu.closest(".signin-inner");
-        const trigger = container?.querySelector(".ohc-header-signin");
-        if (!trigger) return;
-        menu.id = "nma-account-menu-" + index;
-        trigger.tabIndex = 0;
-        trigger.setAttribute("role", "button");
-        trigger.setAttribute("aria-controls", menu.id);
-        trigger.setAttribute("aria-label", accountLabels[locale] || accountLabels.en);
-
-        function show(open) {
-            trigger.setAttribute("aria-expanded", String(open));
-            menu.style.display = open ? "block" : "none";
-        }
-
-        show(false);
-        trigger.addEventListener("click", (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            show(trigger.getAttribute("aria-expanded") !== "true");
+    const legacyAccountForm = document.querySelector("main .form-login, main .form-signin, main .form-signup");
+    if (legacyAccountForm) legacyAccountForm.inert = true;
+    import(new URL("nma-entry.js", scriptUrl))
+        .then(({ initEntry }) => initEntry(siteRoot, locale))
+        .catch(() => {
+            if (!legacyAccountForm) return;
+            const message = document.createElement("p");
+            message.className = "nma-form-hint";
+            message.setAttribute("role", "status");
+            const unavailable = {
+                en: "Account service is unavailable. Reload the page and try again.",
+                ru: "Сервис аккаунта недоступен. Перезагрузите страницу и повторите попытку.",
+                kk: "Тіркелгі қызметі қолжетімсіз. Бетті жаңартып, қайта көріңіз.",
+                ko: "계정 서비스를 사용할 수 없습니다. 페이지를 새로 고친 후 다시 시도하세요.",
+            };
+            message.textContent = unavailable[locale] || unavailable.en;
+            legacyAccountForm.replaceWith(message);
         });
-        trigger.addEventListener("keydown", (event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
-            event.preventDefault();
-            trigger.click();
-        });
-        container.addEventListener("keydown", (event) => {
-            if (event.key !== "Escape" || trigger.getAttribute("aria-expanded") !== "true") return;
-            show(false);
-            trigger.focus();
-        });
-        document.addEventListener("click", (event) => {
-            if (!container.contains(event.target)) show(false);
-        });
-    });
 
     function replaceBrokenImage(image) {
         const fallback = image.dataset.nmaImageFallback;
@@ -202,7 +138,7 @@
     }, true);
     document.addEventListener("submit", (event) => {
         const form = event.target;
-        if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== "post") return;
+        if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== "post" || form.hasAttribute("data-nma-api")) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         let hint = form.querySelector(".nma-form-hint");
