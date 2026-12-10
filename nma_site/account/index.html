@@ -8,8 +8,8 @@
   <title>My Account · NMA</title>
   <link rel="icon" href="/wp-content/themes/ohctheme/assets/nma/icon.svg">
   <link rel="stylesheet" href="/wp-content/themes/ohctheme/assets/css/ohc-style.css@ver=1.0.11.css">
-  <link rel="stylesheet" href="/wp-content/themes/ohctheme/assets/nma/nma-layout.css">
-  <script type="module" src="/wp-content/themes/ohctheme/assets/nma/nma-account.js"></script>
+  <link rel="stylesheet" href="/wp-content/themes/ohctheme/assets/nma/nma-layout.css?v=2">
+  <script type="module" src="/wp-content/themes/ohctheme/assets/nma/nma-account.js?v=2"></script>
 </head>
 <body class="nma-account-page">
   <a class="nma-account-skip" href="#nma-account">Skip to content</a>
@@ -19,10 +19,10 @@
         <img src="/wp-content/themes/ohctheme/assets/images/site-logo.svg" alt="NMA" width="172" height="44">
       </a>
       <nav class="nma-account-nav" aria-label="NMA navigation">
-        <a href="/index.html@p=160.html">LAB for Patient</a>
-        <a href="/index.html@p=188.html">LAB for Doctor</a>
+        <a id="nma-account-patient-link" href="/laboratory/patients/">LAB for Patient</a>
+        <a href="/laboratory/healthcare-professionals/">LAB for Doctor</a>
         <a href="/clinic/">Clinic</a>
-        <a href="/index.html@p=166.html">Self-Test</a>
+        <a href="/laboratory/patients/self-test/">Self-Test</a>
       </nav>
       <button class="btn nma-action nma-secondary" type="button" id="nma-sign-out" hidden>Sign Out</button>
     </div>
@@ -33,7 +33,8 @@
         <h1>My Account</h1>
         <p id="nma-account-profile"></p>
       </div>
-      <a class="btn nma-action" href="/clinic/clinic-reservation/">Appointment</a>
+      <a class="btn nma-action" id="nma-account-directory-link" href="/clinic/clinic-reservation/">Appointment</a>
+      <button class="btn nma-action" id="nma-book-appointment" type="button" aria-haspopup="dialog" hidden>Book appointment</button>
     </div>
     <p class="nma-account-status" id="nma-account-status" role="status"></p>
     <div id="nma-account-panel"></div>

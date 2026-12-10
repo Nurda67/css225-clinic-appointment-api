@@ -15,13 +15,38 @@ const waitStatuses = {
     expired: "Expired",
 };
 const replacementStatuses = { pending: "Awaiting your response", accepted: "Accepted", stale: "Expired" };
+const emptyIcons = {
+    calendar: "M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z",
+    record: "M6 3h8l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm8 0v5h4m-4 6h-4m2-2v4",
+};
 
 function empty(text) {
     return el("p", { class: "nma-account-empty" }, text);
 }
 
-function group(title, cards, emptyMessage) {
-    return section(title, cards.length ? el("div", { class: "nma-account-list" }, cards) : empty(emptyMessage));
+function group(title, cards, fallback) {
+    if (cards.length) return section(title, el("div", { class: "nma-account-list" }, cards));
+    return section(title, typeof fallback === "string" ? empty(fallback) : fallback);
+}
+
+function patientEmpty(icon, heading, description, action) {
+    const namespace = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(namespace, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.7");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(namespace, "path");
+    path.setAttribute("d", emptyIcons[icon]);
+    svg.append(path);
+    return el("div", { class: "nma-patient-empty" },
+        el("span", { class: "nma-patient-empty-icon", "aria-hidden": "true" }, svg),
+        el("div", { class: "nma-patient-empty-copy" }, el("h3", {}, heading), el("p", {}, description)),
+        action,
+    );
 }
 
 function card(title, ...contents) {
@@ -73,61 +98,161 @@ function option(value, label) {
     return el("option", { value }, label);
 }
 
-function slotPicker({ doctorId, day, minimum = clinicDate(), maximum, label, request, complete }) {
+function slotPicker({ doctorId, doctor, day, minimum = clinicDate(), maximum, label, request, complete, signal, onSubmitting }) {
     const date = dateInput(day, minimum, maximum);
-    const slots = el("select", { name: "starts_at", required: true, disabled: true });
+    const slots = el("select", { name: "starts_at", required: true });
     const send = submit(label);
     const availability = status();
     const message = status();
-    const box = form(field("Date", date), field("Available time", slots), availability, send, message);
+    const retry = button("Retry available times", () => {
+        date.focus();
+        void loadSlots();
+    }, "btn nma-action nma-secondary");
+    const box = form(doctor ? field("Doctor", doctor) : null,
+        field("Date", date), field("Available time", slots), availability, retry, send, message);
     let loading;
+    let submitting = false;
+
+    signal?.addEventListener("abort", () => loading?.abort(), { once: true });
 
     async function loadSlots() {
         loading?.abort();
-        const controller = new AbortController();
-        loading = controller;
+        if (signal?.aborted) return;
+        const selectedDoctor = doctor ? Number(doctor.value) : doctorId;
+        date.disabled = !selectedDoctor || submitting;
         slots.replaceChildren(option("", "Choose a time"));
-        slots.value = "";
         slots.disabled = true;
         send.disabled = true;
+        retry.hidden = true;
+        if (!selectedDoctor) {
+            setStatus(availability, "");
+            return;
+        }
         if (!date.value || !date.validity.valid) {
             setStatus(availability, "Choose a valid date.");
             return;
         }
 
+        const controller = new AbortController();
+        loading = controller;
         setStatus(availability, "Loading available times…");
         try {
-            const available = await api(`/doctors/${doctorId}/slots?date=${encodeURIComponent(date.value)}`, {
+            const available = await api(`/doctors/${selectedDoctor}/slots?date=${encodeURIComponent(date.value)}`, {
                 signal: controller.signal,
             });
             if (controller.signal.aborted) return;
             for (const slot of available) slots.append(option(slot.starts_at, visitTime(slot.starts_at)));
-            slots.disabled = available.length === 0;
+            slots.disabled = submitting || available.length === 0;
             setStatus(availability, available.length ? "" : "No available times. Choose another date.");
         } catch (error) {
-            if (!controller.signal.aborted) showError(availability, error);
+            if (controller.signal.aborted) return;
+            showError(availability, error);
+            retry.hidden = false;
         }
     }
 
-    date.addEventListener("change", loadSlots);
+    function changeSearch() {
+        setStatus(message, "");
+        void loadSlots();
+    }
+
+    doctor?.addEventListener("change", changeSearch);
+    date.addEventListener("change", changeSearch);
     slots.addEventListener("change", () => { send.disabled = !slots.value; setStatus(message, ""); });
     box.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (!slots.value || !box.reportValidity()) return;
+        if (submitting || send.disabled || !slots.value || !box.reportValidity()) return;
+        const selectedTime = slots.value;
+        const selectedDoctor = doctor ? Number(doctor.value) : doctorId;
+        submitting = true;
+        onSubmitting?.(true);
+        if (doctor) doctor.disabled = true;
         date.disabled = true;
         slots.disabled = true;
-        await save(send, message, () => request(slots.value), complete, async (error) => {
-            if (error.status === 409) {
-                date.disabled = false;
-                await loadSlots();
-            }
+        await save(send, message, () => request(selectedTime, selectedDoctor), complete, async (error) => {
+            if (error.status === 409) await loadSlots();
         });
+        submitting = false;
+        onSubmitting?.(false);
+        if (doctor) doctor.disabled = false;
         date.disabled = false;
         slots.disabled = slots.options.length <= 1;
         send.disabled = !slots.value || slots.disabled;
     });
-    loadSlots();
+    void loadSlots();
     return box;
+}
+
+function createBookingDialog(complete) {
+    const close = button("Close", () => dialog.close(), "btn nma-action nma-secondary");
+    const body = el("div", { class: "nma-patient-booking-body" });
+    const dialog = el("dialog", {
+        class: "nma-patient-booking", "aria-labelledby": "nma-patient-booking-title", closedby: "closerequest",
+    },
+        el("div", { class: "nma-patient-booking-heading" },
+            el("div", {}, el("h2", { id: "nma-patient-booking-title" }, "Book an appointment"),
+                el("p", {}, "Times are shown in the clinic time zone (UTC+05:00).")),
+            close),
+        body,
+    );
+    let loading;
+
+    async function loadDoctors() {
+        loading?.abort();
+        const controller = new AbortController();
+        loading = controller;
+        const message = status();
+        body.replaceChildren(message);
+        setStatus(message, "Loading doctors…");
+        try {
+            const doctors = await api("/doctors", { signal: controller.signal });
+            if (controller.signal.aborted || !dialog.open) return;
+            if (doctors.length === 0) {
+                setStatus(message, "No doctors are available for booking right now.");
+                return;
+            }
+            const doctor = el("select", { name: "doctor_id", required: true },
+                option("", "Choose a doctor"),
+                doctors.map((item) => option(item.id, `${item.name} · ${item.specialty_name}`)),
+            );
+            body.replaceChildren(slotPicker({
+                doctor, day: clinicDate(), label: "Confirm appointment", signal: controller.signal,
+                onSubmitting: (submitting) => {
+                    close.disabled = submitting;
+                    dialog.setAttribute("closedby", submitting ? "none" : "closerequest");
+                },
+                request: (starts_at, doctor_id) => api("/appointments", {
+                    method: "POST", body: { doctor_id, starts_at },
+                }),
+                complete: () => {
+                    dialog.close();
+                    return complete();
+                },
+            }));
+        } catch (error) {
+            if (controller.signal.aborted || !dialog.open) return;
+            showError(message, error);
+            body.append(button("Retry loading doctors", () => {
+                close.focus();
+                void loadDoctors();
+            }, "btn nma-action nma-secondary"));
+        }
+    }
+
+    dialog.addEventListener("cancel", (event) => {
+        if (close.disabled) event.preventDefault();
+    });
+    dialog.addEventListener("close", () => {
+        if (!dialog.open) loading?.abort();
+    });
+
+    function open() {
+        if (dialog.open || !dialog.isConnected) return;
+        dialog.showModal();
+        void loadDoctors();
+    }
+
+    return { dialog, open };
 }
 
 async function editIntake(visit, target) {
@@ -277,24 +402,32 @@ function certificateAction(visit, certificate, finish) {
     return el("div", {}, download, message);
 }
 
-export async function renderPatient(root, user) {
-    const navigation = el("nav", { class: "nma-account-actions", "aria-label": "Patient account" });
+export async function renderPatient(root, user, bookControl) {
+    const navigation = el("div", { class: "nma-patient-tabs", role: "tablist", "aria-label": "Patient account" });
     const announcement = status();
-    const panel = el("div", { class: "nma-account-panel" });
-    root.replaceChildren(navigation, announcement, panel);
     const doctorsPromise = api("/doctors").catch(() => []);
     const tabs = new Map();
+    let activePage;
+    const booking = createBookingDialog(() => {
+        if (!root.isConnected) return;
+        setStatus(announcement, "Appointment booked.");
+        void openPage("Appointments", false);
+        tabs.get("Appointments").control.focus();
+    });
+    if (bookControl) bookControl.onclick = booking.open;
 
     const pages = {
         "Appointments": async (finish) => {
             const [visits, doctors] = await Promise.all([api("/appointments"), doctorsPromise]);
-            const upcoming = (visit) => visit.status === "booked" && Date.parse(visit.starts_at) > Date.now();
+            const now = Date.now();
+            const upcoming = (visit) => visit.status === "booked" && Date.parse(visit.starts_at) > now;
             return [
-                el("a", { class: "btn nma-action", href: appointmentPage }, "Book appointment"),
                 group("Upcoming appointments", visits.filter(upcoming).map((visit) => visitCard(visit, doctors, finish)),
-                    "You have no upcoming appointments."),
+                    patientEmpty("calendar", "No upcoming appointments", "Choose a doctor and time to schedule your next visit.",
+                        button("Schedule a visit", booking.open, "btn nma-action nma-secondary"))),
                 group("Visit history", visits.filter((visit) => !upcoming(visit)).reverse()
-                    .map((visit) => visitCard(visit, doctors, finish)), "You have no previous visits."),
+                    .map((visit) => visitCard(visit, doctors, finish)),
+                    patientEmpty("record", "No visits yet", "Your visit history and consultation notes will appear after your first visit.")),
             ];
         },
         "Consultations": async (finish) => {
@@ -314,7 +447,7 @@ export async function renderPatient(root, user) {
                 api("/waitlist"), api("/shift-replacements"), doctorsPromise,
             ]);
             return [
-                el("a", { class: "btn nma-action", href: appointmentPage }, "Join waitlist from the doctor directory"),
+                el("a", { class: "btn nma-action nma-secondary", href: appointmentPage }, "Join waitlist from the doctor directory"),
                 group("Your waitlist", waiting.map((item) => waitlistCard(item, doctors, finish)),
                     "You have no waitlist entries."),
                 group("Doctor replacements", replacements.map((item) => replacementCard(item, doctors, finish)),
@@ -348,27 +481,66 @@ export async function renderPatient(root, user) {
 
     async function openPage(name, clearAnnouncement = true) {
         if (clearAnnouncement) setStatus(announcement, "");
-        for (const [label, control] of tabs) control.setAttribute("aria-pressed", String(label === name));
+        activePage = name;
+        for (const [label, { control, panel }] of tabs) {
+            const selected = label === name;
+            control.setAttribute("aria-selected", String(selected));
+            control.tabIndex = selected ? 0 : -1;
+            panel.hidden = !selected;
+        }
+        const { panel } = tabs.get(name);
         const staging = el("div", { class: "nma-account-panel-content" }, el("p", { role: "status" }, "Loading…"));
         panel.replaceChildren(staging);
         try {
             const contents = await pages[name](async (message) => {
-                if (panel.firstChild !== staging || !panel.isConnected) return;
+                if (panel.hidden || panel.firstChild !== staging || !panel.isConnected) return;
                 setStatus(announcement, message);
                 await openPage(name, false);
             });
             staging.replaceChildren(...(Array.isArray(contents) ? contents : [contents]));
         } catch (error) {
             const problem = status();
-            staging.replaceChildren(problem);
+            staging.replaceChildren(problem, button("Try again", () => openPage(name, false), "btn nma-action nma-secondary"));
             showError(problem, error);
         }
     }
 
-    for (const name of Object.keys(pages)) {
-        const control = button(name, () => openPage(name));
-        tabs.set(name, control);
+    for (const [index, name] of Object.keys(pages).entries()) {
+        const tabId = `nma-patient-tab-${index}`;
+        const panelId = `nma-patient-panel-${index}`;
+        const control = button(name, () => { if (activePage !== name) void openPage(name); }, "nma-patient-tab");
+        control.id = tabId;
+        control.setAttribute("role", "tab");
+        control.setAttribute("aria-controls", panelId);
+        const panel = el("div", {
+            class: "nma-account-panel", id: panelId, role: "tabpanel", tabindex: 0, "aria-labelledby": tabId,
+        });
+        tabs.set(name, { control, panel });
         navigation.append(control);
     }
+
+    const controls = [...tabs.values()].map(({ control }) => control);
+    navigation.addEventListener("keydown", (event) => {
+        const index = controls.indexOf(event.target);
+        if (index < 0) return;
+        let next;
+        switch (event.key) {
+        case "ArrowRight": next = (index + 1) % controls.length; break;
+        case "ArrowLeft": next = (index + controls.length - 1) % controls.length; break;
+        case "Home": next = 0; break;
+        case "End": next = controls.length - 1; break;
+        default: return;
+        }
+        event.preventDefault();
+        controls[index].tabIndex = -1;
+        controls[next].tabIndex = 0;
+        controls[next].focus();
+    });
+    navigation.addEventListener("focusout", (event) => {
+        if (navigation.contains(event.relatedTarget)) return;
+        const selected = tabs.get(activePage).control;
+        for (const control of controls) control.tabIndex = control === selected ? 0 : -1;
+    });
+    root.replaceChildren(navigation, announcement, ...[...tabs.values()].map(({ panel }) => panel), booking.dialog);
     await openPage("Appointments");
 }

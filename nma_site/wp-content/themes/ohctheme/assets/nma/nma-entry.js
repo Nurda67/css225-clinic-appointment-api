@@ -75,17 +75,14 @@ const translations = {
     },
 };
 
-const localeRoutes = {
-    en: ["sign-in-email.html", "sign-up.html"],
-    ru: ["ru/sign-in-email/", "ru/sign-up.html"],
-    kk: ["kk-kz/sign-in-email/", "kk-kz/sign-up/"],
-    ko: ["ko/sign-in-email/", "ko/sign-up.html"],
+const localePrefixes = { en: "", ru: "ru/", kk: "kk-kz/", ko: "ko/" };
+const accountRoutes = { login: "sign-in-email/", register: "sign-up/" };
+const legacyPages = {
+    "": { 110: "directory", 120: "directory", 20730: "login", 20732: "login", 20734: "register" },
+    ru: { 3165: "directory", 2917: "directory", 21356: "login", 21367: "login", 21409: "register" },
+    "kk-kz": { 3339: "directory", 3079: "directory", 28151: "login", 28154: "login", 28161: "register" },
+    ko: { 405: "directory", 325: "directory", 21354: "login", 21365: "login", 21403: "register" },
 };
-const accountPages = {
-    login: [20730, 20732, 21356, 21367, 28151, 28154, 21354, 21365],
-    register: [20734, 21409, 28161, 21403],
-};
-const directoryIds = new Set([110, 3165, 3339, 405, 120, 2917, 3079, 325]);
 const originalHosts = new Set(["ohc.kz", "www.ohc.kz", "standby.ohc.kz", "kz.ohc.global"]);
 
 function element(tag, attributes = {}, ...children) {
@@ -99,22 +96,38 @@ function wordpressPath(url) {
     return url.pathname.replace(/%40/gi, "@").replace(/%3d/gi, "=").toLowerCase();
 }
 
-function pageId(url) {
-    return Number(wordpressPath(url).match(/@p=(\d+)(?:\.html)?$/)?.[1] || url.searchParams.get("p"));
+function legacyPage(url) {
+    const match = wordpressPath(url).match(/^\/(?:(ru|kk-kz|ko)\/)?(?:index\.html(?:@p=(\d+)(?:\.html)?)?)?$/);
+    if (!match) return null;
+    const [, prefix = "", filenameId] = match;
+    const id = filenameId || url.searchParams.get("p");
+    const kind = /^\d+$/.test(id) && legacyPages[prefix][id];
+    return kind ? {kind, queryId: !filenameId} : null;
 }
 
 function accountPage(url) {
     const path = wordpressPath(url);
-    if (/(?:^|\/)sign-up(?:\.1)?(?:\.html|\/index\.html|\/)?$/.test(path) ||
-        accountPages.register.includes(pageId(url))) return "register";
-    if (/(?:^|\/)sign-in(?:-email)?(?:\.1)?(?:\.html|\/index\.html(?:@[^/]*)?|\/)?$/.test(path) ||
-        accountPages.login.includes(pageId(url))) return "login";
-    return null;
+    if (/^\/(?:(?:ru|kk-kz|ko)\/)?sign-up(?:\.1)?(?:\.html|\/index\.html|\/)?$/.test(path)) return "register";
+    if (/^\/(?:(?:ru|kk-kz|ko)\/)?sign-in(?:-email)?(?:\.1)?(?:\.html|\/index\.html(?:@[^/]*)?|\/)?$/.test(path)) return "login";
+    const kind = legacyPage(url)?.kind;
+    return kind === "login" || kind === "register" ? kind : null;
+}
+
+function accountDestination(url, kind, siteRoot) {
+    const prefix = wordpressPath(url).match(/^\/(ru|kk-kz|ko)\//)?.[1];
+    const destination = new URL((prefix ? prefix + "/" : "") + accountRoutes[kind], siteRoot);
+    destination.search = url.search;
+    destination.hash = url.hash;
+    if (legacyPage(url)?.queryId) {
+        const parameters = url.search.slice(1).split("&");
+        destination.search = parameters.filter((parameter) => !new URLSearchParams("?" + parameter).has("p")).join("&");
+    }
+    return destination;
 }
 
 function directoryPage(url) {
-    return directoryIds.has(pageId(url)) ||
-        /\/clinic\/(?:staff|clinic-reservation)(?:\/index\.html(?:@[^/]*)?|\/)?$/.test(wordpressPath(url));
+    return legacyPage(url)?.kind === "directory" ||
+        /^\/(?:(?:ru|kk-kz|ko)\/)?clinic\/(?:staff|clinic-reservation)(?:\/index\.html(?:@[^/]*)?|\/)?$/.test(wordpressPath(url));
 }
 
 function returnDestination(routes) {
@@ -132,7 +145,7 @@ function returnDestination(routes) {
 
 function loginFor(routes, destination) {
     const url = new URL(routes.login);
-    url.searchParams.set("next", destination.pathname + destination.search);
+    url.searchParams.set("next", destination.pathname + destination.search + destination.hash);
     return url;
 }
 
@@ -154,7 +167,10 @@ function setupAccountMenus(routes, text) {
         const loginItem = menu.querySelector("li");
         const signIn = loginItem?.querySelector("a");
         if (!signIn) return;
-        signIn.href = routes.login;
+        const entryLink = new URL(signIn.href);
+        if (entryLink.origin !== routes.login.origin || entryLink.pathname !== routes.login.pathname) {
+            signIn.href = routes.login;
+        }
         signIn.textContent = text.signIn;
         const registerItem = element("li", {class: "item-menu"}, element("a", {href: routes.register}, text.register));
         const accountLink = element("a", {href: routes.account}, text.account);
@@ -231,7 +247,7 @@ function mountAccountForm(form, kind, routes, text, user) {
     const status = element("p", {class: "form-text nma-entry-status", role: "status"});
     const submit = element("button", {type: "submit", class: "btn btn-continue"}, register ? text.register : text.signIn);
     const alternate = new URL(register ? routes.login : routes.register);
-    if (next !== routes.account) alternate.searchParams.set("next", next.pathname + next.search);
+    if (next !== routes.account) alternate.searchParams.set("next", next.pathname + next.search + next.hash);
     const newForm = element("form", {method: "post", class: "nma-entry-form", "data-nma-api": ""}, fields, status,
         element("div", {class: "btn-box"}, submit),
         element("div", {class: "link-group"}, element("a", {class: "txt", href: alternate}, register ? text.signIn : text.register)));
@@ -507,10 +523,10 @@ function mountDirectory(container, context) {
 
 export function initEntry(siteRoot, locale) {
     const text = translations[locale] || translations.en;
-    const [login, register] = localeRoutes[locale] || localeRoutes.en;
+    const prefix = localePrefixes[locale] || "";
     const routes = {
-        login: new URL(login, siteRoot),
-        register: new URL(register, siteRoot),
+        login: new URL(prefix + accountRoutes.login, siteRoot),
+        register: new URL(prefix + accountRoutes.register, siteRoot),
         account: new URL("account/", siteRoot),
     };
     const current = new URL(location.href);
@@ -519,8 +535,8 @@ export function initEntry(siteRoot, locale) {
     const form = kind === "register" ? main?.querySelector("form.form-signup") :
         main?.querySelector("form.form-signin.type-email");
     if (kind && !form) {
-        const destination = kind === "login" ? routes.login : routes.register;
-        if (current.pathname !== destination.pathname) location.replace(destination);
+        const destination = accountDestination(current, kind, siteRoot);
+        if (current.href !== destination.href) location.replace(destination);
         return;
     }
 
@@ -532,8 +548,8 @@ export function initEntry(siteRoot, locale) {
             continue;
         }
         if (url.origin !== location.origin && !originalHosts.has(url.hostname)) continue;
-        const destination = accountPage(url);
-        if (destination) link.href = routes[destination];
+        const kind = accountPage(url);
+        if (kind) link.href = accountDestination(url, kind, siteRoot);
     }
 
     const session = {};

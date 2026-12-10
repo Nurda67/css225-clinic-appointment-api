@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self'; base-uri 'self'">
+  <title>Individual Check-Up Programs · NMA</title>
+  <link rel="icon" href="/wp-content/themes/ohctheme/assets/nma/icon.svg">
+  <link rel="stylesheet" href="/wp-content/themes/ohctheme/assets/css/ohc-style.css@ver=1.0.11.css">
+  <link rel="stylesheet" href="/wp-content/themes/ohctheme/assets/nma/nma-layout.css">
+  <link rel="stylesheet" href="/wp-content/themes/ohctheme/assets/nma/check-up-programs.css">
+  <script type="module" src="/wp-content/themes/ohctheme/assets/nma/check-up-programs.js"></script>
+</head>
+<body class="nma-account-page nma-checkups-page">
+  <a class="nma-account-skip" href="#check-up-programs" data-copy="skip">Skip to content</a>
+  <header class="nma-account-header">
+    <div class="nma-account-width nma-account-top">
+      <a class="nma-account-logo" href="/" data-route="home" aria-label="NMA home" data-copy-label="home">
+        <img src="/wp-content/themes/ohctheme/assets/images/site-logo.svg" alt="NMA" width="172" height="44">
+      </a>
+      <nav class="nma-account-nav" aria-label="NMA navigation" data-copy-label="navigation">
+        <a href="/laboratory/patients/" data-route="patient" data-copy="patient">LAB for Patient</a>
+        <a href="/laboratory/healthcare-professionals/" data-route="doctor" data-copy="doctor">LAB for Doctor</a>
+        <a href="/clinic/" data-route="clinic" data-copy="clinic">Clinic</a>
+        <a href="/laboratory/patients/self-test/" data-route="selfTest" data-copy="selfTest">Self-Test</a>
+      </nav>
+      <select class="nma-checkups-language" id="checkup-language" aria-label="Language" data-copy-label="language">
+        <option value="en" lang="en">English</option>
+        <option value="ru" lang="ru">Русский</option>
+        <option value="kk" lang="kk">Қазақша</option>
+        <option value="ko" lang="ko">한국어</option>
+      </select>
+    </div>
+  </header>
+  <main class="nma-checkups-main" id="check-up-programs" aria-labelledby="checkups-title">
+    <div class="nma-checkups-heading">
+      <div class="nma-account-width">
+        <h1 id="checkups-title" data-copy="title">Individual Check-Up Programs</h1>
+      </div>
+    </div>
+    <div class="nma-account-width">
+      <p id="checkups-status" class="nma-checkups-status" role="status" data-copy="loading">Loading programs…</p>
+      <noscript><p class="nma-checkups-status">Enable JavaScript to browse the programs.</p></noscript>
+      <div class="nma-checkups-grid" id="checkups-grid" hidden>
+        <section class="nma-checkups-selector" aria-labelledby="checkups-picker-title">
+          <h2 id="checkups-picker-title" data-copy="programs">Programs</h2>
+          <div class="nma-checkups-filters" role="group" aria-label="Program filters" data-copy-label="filters">
+            <button type="button" aria-pressed="true" data-category="all" data-copy="all">All</button>
+            <button type="button" aria-pressed="false" data-category="women" data-copy="women">Women</button>
+            <button type="button" aria-pressed="false" data-category="men" data-copy="men">Men</button>
+          </div>
+          <ul class="nma-checkups-programs" id="checkups-programs"></ul>
+        </section>
+        <article class="nma-checkups-detail" id="checkup-detail" aria-labelledby="checkup-name" hidden>
+          <header>
+            <h2 id="checkup-name"></h2>
+            <dl class="nma-checkups-categories">
+              <div id="checkup-type-row">
+                <dt data-copy="type">Program type</dt>
+                <dd id="checkup-type"></dd>
+              </div>
+              <div id="checkup-audience-row">
+                <dt data-copy="audience">Available to</dt>
+                <dd id="checkup-audience"></dd>
+              </div>
+            </dl>
+          </header>
+          <p class="nma-checkups-description" id="checkup-description" hidden></p>
+          <dl class="nma-checkups-metrics">
+            <div class="nma-checkups-price">
+              <dt data-copy="price">Price</dt>
+              <dd id="checkup-price"></dd>
+            </div>
+            <div>
+              <dt data-copy="duration">Duration</dt>
+              <dd id="checkup-duration"></dd>
+            </div>
+            <div>
+              <dt data-copy="age">Age</dt>
+              <dd id="checkup-age"></dd>
+            </div>
+          </dl>
+          <p class="nma-checkups-note" id="checkup-price-note" hidden></p>
+          <section id="checkup-studies" aria-labelledby="checkups-studies-title" hidden>
+            <h3 id="checkups-studies-title" data-copy="studies">Tests and examinations</h3>
+            <ul class="nma-checkups-studies" id="checkup-groups"></ul>
+          </section>
+          <section id="checkup-choices" aria-labelledby="checkups-choices-title" hidden>
+            <h3 id="checkups-choices-title" data-copy="choices">Examinations to choose from</h3>
+            <ul class="nma-checkups-studies" id="checkup-choice-groups"></ul>
+          </section>
+          <section id="checkup-optional" aria-labelledby="checkups-optional-title" hidden>
+            <h3 id="checkups-optional-title" data-copy="optional">Optional tests and examinations</h3>
+            <ul class="nma-checkups-studies" id="checkup-optional-groups"></ul>
+          </section>
+          <p class="nma-checkups-note" id="checkup-program-note" hidden></p>
+          <p class="nma-checkups-note" id="checkup-additional-note" hidden></p>
+        </article>
+        <p class="nma-checkups-status" id="checkups-empty" role="status" data-copy="empty" hidden>No programs match this filter.</p>
+      </div>
+      <p class="nma-checkups-source" id="checkups-source" hidden>
+        <span data-copy="source">Catalog source</span>
+        <a id="checkups-source-link" href="https://checkup.ohc.kz/checkup/individual">OHKZ</a>
+      </p>
+      <span class="nma-checkups-announce" id="checkups-announce" role="status"></span>
+    </div>
+  </main>
+  <footer class="nma-account-footer">
+    <div class="nma-account-width" data-copy="footer">NMA · Educational demonstration</div>
+  </footer>
+</body>
+</html>

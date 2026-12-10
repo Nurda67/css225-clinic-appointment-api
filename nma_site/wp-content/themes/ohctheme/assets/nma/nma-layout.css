@@ -1,6 +1,6 @@
 @import url("./visual-refresh.css");
 @import url("./nma-entry.css");
-@import url("./nma-account.css");
+@import url("./nma-account.css?v=2");
 
 :root {
   --nma-navy: #17335f;
@@ -8,6 +8,11 @@
   --nma-teal: #08767b;
   --nma-pale-blue: #eef5fc;
   --nma-line: #d5e2ef;
+  scroll-padding-block-start: var(--nma-header-offset, 0px);
+}
+
+.wp-site-blocks {
+  padding-block-start: var(--nma-header-offset, 0px);
 }
 
 .nma-demo-notice {
@@ -50,6 +55,36 @@
   padding: 1rem;
   background: var(--nma-pale-blue);
   color: var(--nma-navy);
+}
+
+.nma-campus-map {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--nma-line);
+  border-radius: 0.75rem;
+  background: var(--nma-pale-blue);
+  color: var(--nma-navy);
+}
+
+.nma-campus-map iframe {
+  display: block;
+  inline-size: 100%;
+  block-size: clamp(19rem, 42vw, 34rem);
+  border: 0;
+}
+
+.nma-campus-map figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+}
+
+.nma-campus-map figcaption a {
+  color: var(--nma-navy);
+  text-decoration: underline;
 }
 
 [data-nma-count] {

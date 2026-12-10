@@ -4,6 +4,19 @@
     const scriptUrl = document.currentScript.src;
     const siteRoot = new URL("../../../../../", scriptUrl);
     const locale = document.documentElement.lang.split("-")[0].toLowerCase();
+
+    const header = document.querySelector(".wp-site-blocks > header.wp-block-template-part");
+    if (header) {
+        const updateHeaderOffset = () => {
+            const height = getComputedStyle(header).position === "fixed"
+                ? header.getBoundingClientRect().height
+                : 0;
+            document.documentElement.style.setProperty("--nma-header-offset", `${height}px`);
+        };
+        updateHeaderOffset();
+        new ResizeObserver(updateHeaderOffset).observe(header, { box: "border-box" });
+    }
+
     const labels = {
         en: ["Search results", "No pages found.", "This form is a classroom demonstration."],
         ru: ["Результаты поиска", "Страницы не найдены.", "Это учебная форма."],
@@ -33,7 +46,7 @@
 
     function replaceBrokenImage(image) {
         const fallback = image.dataset.nmaImageFallback;
-        if (!fallback) return;
+        if (!fallback || image.closest("body.single-post_medenc main")) return;
         delete image.dataset.nmaImageFallback;
         image.removeAttribute("srcset");
         image.closest("picture")?.querySelectorAll("source[srcset]").forEach((source) => {
@@ -117,10 +130,12 @@
         });
     }
 
-    const choice = window.location.pathname.match(
+    const legacyHelpTopic = location.pathname.match(
         /(?:@|%40)form(?:=|%3d)(compliment|complain|inquiry|suggestion)(?:\.html)?$/i
-    );
-    if (main && choice) chooseHelpPanel(helpTopics.indexOf(choice[1].toLowerCase()));
+    )?.[1];
+    const helpTopic = new URLSearchParams(location.search).get("form") || legacyHelpTopic;
+    const helpPanel = helpTopics.indexOf(helpTopic?.toLowerCase());
+    if (main && helpPanel !== -1) chooseHelpPanel(helpPanel);
 
     document.addEventListener("click", (event) => {
         if (!(event.target instanceof Element)) return;

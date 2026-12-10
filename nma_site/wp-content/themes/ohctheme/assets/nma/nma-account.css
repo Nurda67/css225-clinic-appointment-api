@@ -236,3 +236,406 @@
     justify-content: space-between;
   }
 }
+
+.nma-patient-account {
+  --nma-patient-text: #0f172a;
+  --nma-patient-muted: #475569;
+  --nma-patient-border: #e2e8f0;
+  --nma-patient-teal: #0d9488;
+  --nma-patient-teal-dark: #0f766e;
+  --nma-patient-tint: #f0fdfa;
+  overflow-x: clip;
+  color: var(--nma-patient-text);
+  background: #f8fafc;
+  font-family: system-ui, sans-serif;
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+
+.nma-patient-account .nma-account-width {
+  width: min(70rem, calc(100% - clamp(2rem, 6vw, 5rem)));
+}
+
+.nma-patient-account .nma-account-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  border-color: var(--nma-patient-border);
+}
+
+.nma-patient-account .nma-account-top {
+  gap: 0.5rem clamp(0.75rem, 3vw, 2rem);
+  min-height: 4.25rem;
+  padding-block: 0.625rem;
+}
+
+.nma-patient-account .nma-account-logo img {
+  width: clamp(7rem, 14vw, 8.625rem);
+}
+
+.nma-patient-account .nma-account-nav {
+  flex: 1 1 auto;
+  gap: 0.25rem clamp(0.125rem, 0.9vw, 0.75rem);
+}
+
+.nma-patient-account .nma-account-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.625rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: var(--nma-patient-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.nma-patient-account .nma-account-nav a:is(:hover, [aria-current="true"]) {
+  color: var(--nma-patient-teal-dark);
+  background: var(--nma-patient-tint);
+}
+
+.nma-patient-account.nma-account-page #nma-account {
+  padding-block: clamp(1.75rem, 5vw, 3.75rem);
+}
+
+.nma-patient-account .nma-account-heading {
+  gap: 1rem 2rem;
+  margin-bottom: clamp(1.25rem, 3.5vw, 2.125rem);
+}
+
+.nma-patient-account .nma-account-heading h1 {
+  color: var(--nma-patient-text);
+  font-size: clamp(1.875rem, 4.5vw, 2.625rem);
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+
+.nma-patient-account .nma-account-heading p {
+  margin-top: 0.4rem;
+  color: var(--nma-patient-muted);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.nma-patient-account .nma-action {
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--nma-patient-teal-dark);
+  border-radius: 0.625rem;
+  color: #fff;
+  background: var(--nma-patient-teal-dark);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.nma-patient-account .nma-action:hover:not(:disabled) {
+  border-color: #115e59;
+  color: #fff;
+  background: #115e59;
+  opacity: 1;
+}
+
+.nma-patient-account .nma-action.nma-secondary {
+  border-color: #94a3b8;
+  color: var(--nma-patient-teal-dark);
+  background: #fff;
+}
+
+.nma-patient-account .nma-action.nma-secondary:hover:not(:disabled) {
+  border-color: var(--nma-patient-teal-dark);
+  color: var(--nma-patient-teal-dark);
+  background: var(--nma-patient-tint);
+}
+
+.nma-patient-account .nma-action:disabled {
+  /* The shared mirror stylesheet sets disabled .btn colors with !important. */
+  border: 1px solid #cbd5e1;
+  color: var(--nma-patient-muted) !important;
+  background: #f1f5f9 !important;
+  cursor: default;
+  opacity: 1;
+}
+
+.nma-patient-account #nma-book-appointment {
+  padding-inline: 1.125rem;
+  font-size: 0.9375rem;
+}
+
+.nma-patient-account #nma-sign-out {
+  color: var(--nma-patient-muted);
+}
+
+.nma-patient-account #nma-sign-out:hover:not(:disabled) {
+  color: var(--nma-patient-teal-dark);
+}
+
+.nma-patient-account :focus-visible {
+  outline: 2px solid var(--nma-patient-teal-dark);
+  outline-offset: 3px;
+}
+
+.nma-patient-account .nma-patient-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: clamp(0.25rem, 1.25vw, 1rem);
+  max-width: 100%;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--nma-patient-border);
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 transparent;
+}
+
+.nma-patient-account .nma-patient-tab {
+  flex: 0 0 auto;
+  min-height: 2.875rem;
+  padding: 0.75rem 0.75rem 0.65rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0.375rem 0.375rem 0 0;
+  color: var(--nma-patient-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nma-patient-account .nma-patient-tab:hover {
+  color: var(--nma-patient-teal-dark);
+  background: var(--nma-patient-tint);
+}
+
+.nma-patient-account .nma-patient-tab[aria-selected="true"] {
+  border-bottom-color: var(--nma-patient-teal);
+  color: var(--nma-patient-teal-dark);
+  font-weight: 700;
+}
+
+.nma-patient-account .nma-patient-tab:focus-visible {
+  outline-offset: -4px;
+}
+
+.nma-patient-account .nma-account-panel {
+  min-width: 0;
+  margin-top: 1.25rem;
+}
+
+.nma-patient-account .nma-account-panel-content {
+  display: grid;
+  gap: 1rem;
+}
+
+.nma-patient-account .nma-account-panel-content > .nma-action {
+  justify-self: start;
+}
+
+.nma-patient-account .nma-account-section {
+  margin: 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border-color: var(--nma-patient-border);
+  border-radius: 0.875rem;
+  color: var(--nma-patient-text);
+  letter-spacing: inherit;
+}
+
+.nma-patient-account .nma-account-section h2,
+.nma-patient-account .nma-patient-booking h2 {
+  margin: 0 0 0.875rem;
+  color: var(--nma-patient-text);
+  font-size: clamp(1.0625rem, 2vw, 1.25rem);
+  line-height: 1.3;
+}
+
+.nma-patient-account .nma-account-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.nma-patient-account .nma-account-card {
+  margin: 0;
+  border-color: var(--nma-patient-border);
+}
+
+.nma-patient-account .nma-account-card :is(h3, h4),
+.nma-patient-account .nma-patient-empty h3 {
+  margin: 0;
+  color: var(--nma-patient-text);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.nma-patient-account .nma-account-card p,
+.nma-patient-account .nma-patient-empty p {
+  margin: 0;
+  color: var(--nma-patient-muted);
+  font-size: 0.875rem;
+}
+
+.nma-patient-account .nma-account-details:empty,
+.nma-patient-account .nma-account-actions:empty {
+  display: none;
+}
+
+.nma-patient-account .nma-patient-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  padding: clamp(0.75rem, 2.5vw, 1rem);
+  border-radius: 0.625rem;
+  background: #f8fafc;
+}
+
+.nma-patient-account .nma-patient-empty-icon {
+  display: grid;
+  flex: 0 0 2.5rem;
+  place-items: center;
+  height: 2.5rem;
+  border-radius: 0.625rem;
+  color: var(--nma-patient-teal-dark);
+  background: #ccfbf1;
+}
+
+.nma-patient-account .nma-patient-empty-icon > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.nma-patient-account .nma-patient-empty-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  justify-items: start;
+  gap: 0.3rem;
+}
+
+.nma-patient-account .nma-patient-empty > .nma-action {
+  align-self: center;
+  justify-self: start;
+}
+
+.nma-patient-account .nma-account-field,
+.nma-patient-account .nma-account-status {
+  font-size: 0.875rem;
+}
+
+.nma-patient-account .nma-account-status[data-error="true"] {
+  color: #a32335;
+}
+
+.nma-patient-account .nma-account-field :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  border-color: #94a3b8;
+  border-radius: 0.5rem;
+  color: var(--nma-patient-text);
+}
+
+.nma-patient-account .nma-account-field :disabled {
+  background: #f1f5f9;
+}
+
+.nma-patient-account .nma-account-field select {
+  /* The mirror forces a background arrow, but the native select already has one. */
+  background-image: none !important;
+}
+
+.nma-patient-account .nma-patient-booking {
+  box-sizing: border-box;
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--nma-patient-border);
+  border-radius: 1rem;
+  color: var(--nma-patient-text);
+  background: #fff;
+  box-shadow: 0 24px 56px rgb(15 23 42 / 20%);
+}
+
+.nma-patient-account .nma-patient-booking::backdrop {
+  background: rgb(15 23 42 / 48%);
+}
+
+.nma-patient-account .nma-patient-booking-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border-bottom: 1px solid var(--nma-patient-border);
+}
+
+.nma-patient-account .nma-patient-booking-heading > .nma-action {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.nma-patient-account .nma-patient-booking h2 {
+  margin: 0;
+}
+
+.nma-patient-account .nma-patient-booking-heading p {
+  margin: 0.375rem 0 0;
+  color: var(--nma-patient-muted);
+  font-size: 0.875rem;
+}
+
+.nma-patient-account .nma-patient-booking-body {
+  padding: clamp(1rem, 4vw, 1.5rem);
+}
+
+.nma-patient-account .nma-patient-booking .nma-account-form {
+  margin-block: 0;
+}
+
+.nma-patient-account .nma-account-footer {
+  border-top: 1px solid var(--nma-patient-border);
+  color: var(--nma-patient-muted);
+  background: #fff;
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 640px) {
+  .nma-patient-account .nma-account-top {
+    justify-content: space-between;
+  }
+
+  .nma-patient-account .nma-account-nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .nma-patient-account .nma-account-nav a {
+    padding-inline: 0.375rem;
+    font-size: 0.8125rem;
+  }
+
+  .nma-patient-account .nma-account-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .nma-patient-account .nma-patient-empty {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+  }
+
+  .nma-patient-account .nma-patient-empty > .nma-action {
+    grid-column: 2;
+  }
+}
+
+@media (forced-colors: active) {
+  .nma-patient-account .nma-patient-tab[aria-selected="true"] {
+    border-bottom-color: Highlight;
+  }
+}
