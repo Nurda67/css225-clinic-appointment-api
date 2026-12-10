@@ -1,10 +1,10 @@
-# NMA · Clinic Desk API
+# Assignment 8 · NMA Clinic Website and Patient Portal
 
 [Open NMA on Render](https://css225-clinic-desk-0s90.onrender.com/)
 
 NMA uses the Clinic Desk FastAPI backend. Patients book visits and manage offers, reviews and certificates. Doctors manage their schedules and consultations. Administrators manage shift replacements, publish reviews and approve certificates.
 
-## Assignment 8 · NMA and Clinic Desk
+## Website, account and API
 
 - [NMA website](https://css225-clinic-desk-0s90.onrender.com/) opens registration and sign-in from the account menu. **Appointment** opens the clinic's live directory and available visit times.
 - [NMA account](https://css225-clinic-desk-0s90.onrender.com/account/) opens the workspace for the signed-in role. NMA uses the Clinic Desk JWT in an HttpOnly cookie. Reloading or following links on NMA keeps the session until sign-out or token expiry. API clients can continue to use JWT Bearer authentication.
@@ -81,12 +81,14 @@ Open [NMA](http://127.0.0.1:8000/) for the website or [My Account](http://127.0.
 
 ### Update an existing installation
 
-Keep the database settings and JWT key in your existing `.env`. From the repository root, install the latest dependencies and apply the Alembic migration before starting the server.
+Keep the database settings and JWT key in your existing `.env`. From the repository root on `main`, pull the latest code, apply the Alembic migrations and load the NMA staff directory before starting the server.
 
 ```powershell
+git pull --ff-only origin main
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m alembic upgrade head
 .\.venv\Scripts\python.exe -m alembic current
+.\.venv\Scripts\python.exe -m app.seed
 .\.venv\Scripts\python.exe -m uvicorn app.main:app
 ```
 
