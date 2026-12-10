@@ -1,6 +1,6 @@
 @import url("./visual-refresh.css");
 @import url("./nma-entry.css");
-@import url("./nma-account.css?v=2");
+@import url("./nma-account.css?v=3");
 
 :root {
   --nma-navy: #17335f;
@@ -30,6 +30,16 @@ header .menu-item-type-language select.language-select:focus-visible {
   outline-offset: 2px;
 }
 
+.list-type-edmat .entry-card .entry-card-thumb {
+  block-size: auto;
+  aspect-ratio: 16 / 10;
+  background: var(--nma-pale-blue);
+}
+
+.list-type-edmat .entry-card .entry-card-thumb > img {
+  object-fit: contain;
+}
+
 .nma-demo-notice {
   margin: 0;
   padding: 0.55rem 1rem;
@@ -49,6 +59,7 @@ header .menu-item-type-language select.language-select:focus-visible {
 .nma-search-results {
   padding-block: 4rem;
   min-block-size: 55vh;
+  overflow-wrap: anywhere;
 }
 
 .nma-search-results a,
@@ -59,6 +70,26 @@ header .menu-item-type-language select.language-select:focus-visible {
 
 .nma-search-results li {
   margin-block: 0.75rem;
+}
+
+@media (max-width: 991px) {
+  #sbox.h-search-box {
+    position: fixed;
+    inset-block-start: max(4rem, var(--nma-header-offset, 0px));
+    inset-inline: 0;
+    width: min(31.25rem, calc(100% - 2rem));
+    margin-inline: auto;
+    transform: none;
+  }
+
+  #sbox.h-search-box::before,
+  #sbox.h-search-box::after {
+    display: none;
+  }
+
+  #sbox .search-input {
+    min-width: 0;
+  }
 }
 
 .nma-form-hint {

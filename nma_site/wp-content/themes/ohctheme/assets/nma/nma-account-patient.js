@@ -98,7 +98,7 @@ function option(value, label) {
     return el("option", { value }, label);
 }
 
-function slotPicker({ doctorId, doctor, day, minimum = clinicDate(), maximum, label, request, complete, signal, onSubmitting }) {
+function slotPicker({ doctorId, doctor, day, minimum = clinicDate(), maximum, label, request, complete, details, signal, onSubmitting }) {
     const date = dateInput(day, minimum, maximum);
     const slots = el("select", { name: "starts_at", required: true });
     const send = submit(label);
@@ -109,7 +109,7 @@ function slotPicker({ doctorId, doctor, day, minimum = clinicDate(), maximum, la
         void loadSlots();
     }, "btn nma-action nma-secondary");
     const box = form(doctor ? field("Doctor", doctor) : null,
-        field("Date", date), field("Available time", slots), availability, retry, send, message);
+        field("Date", date), field("Available time", slots), availability, retry, details, send, message);
     let loading;
     let submitting = false;
 
@@ -183,7 +183,7 @@ function slotPicker({ doctorId, doctor, day, minimum = clinicDate(), maximum, la
     return box;
 }
 
-function createBookingDialog(complete) {
+function createBookingDialog(profileName, complete) {
     const close = button("Close", () => dialog.close(), "btn nma-action nma-secondary");
     const body = el("div", { class: "nma-patient-booking-body" });
     const dialog = el("dialog", {
@@ -215,14 +215,37 @@ function createBookingDialog(complete) {
                 option("", "Choose a doctor"),
                 doctors.map((item) => option(item.id, `${item.name} · ${item.specialty_name}`)),
             );
+            const fullName = el("input", {
+                type: "text", name: "contact_name", value: profileName, autocomplete: "name",
+                required: true, minlength: 2, maxlength: 120,
+            });
+            const primaryContact = el("input", {
+                type: "text", name: "primary_contact", placeholder: "Phone or email",
+                required: true, maxlength: 320,
+            });
+            const alternativeContact = el("input", {
+                type: "text", name: "fallback_contact", placeholder: "Phone or email", maxlength: 320,
+            });
             body.replaceChildren(slotPicker({
                 doctor, day: clinicDate(), label: "Confirm appointment", signal: controller.signal,
+                details: [
+                    field("Full name", fullName),
+                    field("Primary contact", primaryContact),
+                    field("Alternative contact (optional)", alternativeContact),
+                ],
                 onSubmitting: (submitting) => {
                     close.disabled = submitting;
                     dialog.setAttribute("closedby", submitting ? "none" : "closerequest");
                 },
                 request: (starts_at, doctor_id) => api("/appointments", {
-                    method: "POST", body: { doctor_id, starts_at },
+                    method: "POST",
+                    body: {
+                        doctor_id,
+                        starts_at,
+                        contact_name: fullName.value.trim(),
+                        primary_contact: primaryContact.value.trim(),
+                        fallback_contact: alternativeContact.value.trim() || null,
+                    },
                 }),
                 complete: () => {
                     dialog.close();
@@ -408,7 +431,7 @@ export async function renderPatient(root, user, bookControl) {
     const doctorsPromise = api("/doctors").catch(() => []);
     const tabs = new Map();
     let activePage;
-    const booking = createBookingDialog(() => {
+    const booking = createBookingDialog(user.name, () => {
         if (!root.isConnected) return;
         setStatus(announcement, "Appointment booked.");
         void openPage("Appointments", false);

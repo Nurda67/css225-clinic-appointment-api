@@ -4,6 +4,16 @@
     const scriptUrl = document.currentScript.src;
     const siteRoot = new URL("../../../../../", scriptUrl);
     const locale = document.documentElement.lang.split("-")[0].toLowerCase();
+    wireSearchPopover();
+    import(new URL("nma-search.js", scriptUrl)).then(({ initSiteSearch }) => initSiteSearch(locale));
+
+    const catalogForm = document.querySelector("main form.filter[data-type]");
+    if (catalogForm?.dataset.type === "test-list") {
+        import(new URL("nma-test-directory.js", scriptUrl));
+    } else if (catalogForm?.dataset.type === "med-enc" || catalogForm?.dataset.type === "health-info") {
+        import(new URL("nma-med-enc-search.js", scriptUrl))
+            .then(({ mountMedicalEncyclopediaSearch }) => mountMedicalEncyclopediaSearch(catalogForm));
+    }
 
     const header = document.querySelector(".wp-site-blocks > header.wp-block-template-part");
     if (header) {
@@ -17,13 +27,12 @@
         new ResizeObserver(updateHeaderOffset).observe(header, { box: "border-box" });
     }
 
-    const labels = {
-        en: ["Search results", "No pages found.", "This form is a classroom demonstration."],
-        ru: ["Результаты поиска", "Страницы не найдены.", "Это учебная форма."],
-        kk: ["Іздеу нәтижелері", "Бет табылмады.", "Бұл оқу үлгісі."],
-        ko: ["검색 결과", "검색 결과가 없습니다.", "교육용 양식입니다."],
+    const demoFormHint = {
+        en: "This form is a classroom demonstration.",
+        ru: "Это учебная форма.",
+        kk: "Бұл оқу үлгісі.",
+        ko: "교육용 양식입니다.",
     };
-    const text = labels[locale] || labels.en;
 
     const legacyAccountForm = document.querySelector("main .form-login, main .form-signin, main .form-signup");
     if (legacyAccountForm) legacyAccountForm.inert = true;
@@ -62,9 +71,60 @@
         if (image.complete && !image.naturalWidth) replaceBrokenImage(image);
     });
 
+    function wireSearchPopover() {
+        const panel = document.querySelector("#sbox");
+        const trigger = document.querySelector(".ohc-header-search");
+        const input = panel?.querySelector("input[name='s']");
+        if (!input || !trigger) return;
+
+        function activate(button, label, handler) {
+            button.setAttribute("aria-label", label);
+            if (!button.matches("button, a[href]")) {
+                button.tabIndex = 0;
+                button.setAttribute("role", "button");
+                button.addEventListener("keydown", (event) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    button.click();
+                });
+            }
+            button.addEventListener("click", (event) => {
+                event.preventDefault();
+                // The mirror binds its own search handlers when the old theme loads.
+                event.stopImmediatePropagation();
+                handler();
+            }, true);
+        }
+
+        function toggle(open) {
+            panel.style.display = open ? "block" : "none";
+            trigger.setAttribute("aria-expanded", String(open));
+            trigger.classList.toggle("active", open);
+            if (open) input.focus();
+        }
+
+        trigger.setAttribute("aria-controls", panel.id);
+        trigger.setAttribute("aria-expanded", "false");
+        activate(trigger, input.placeholder || "Search", () => toggle(trigger.getAttribute("aria-expanded") !== "true"));
+        const close = panel.querySelector(".h-search-box-close");
+        const closeLabels = { en: "Close search", ru: "Закрыть поиск", kk: "Іздеуді жабу", ko: "검색 닫기" };
+        if (close) activate(close, closeLabels[locale] || closeLabels.en, () => {
+            toggle(false);
+            trigger.focus();
+        });
+        document.addEventListener("click", (event) => {
+            if (!panel.contains(event.target) && !trigger.contains(event.target) &&
+                trigger.getAttribute("aria-expanded") === "true") toggle(false);
+        }, true);
+        document.addEventListener("keydown", (event) => {
+            if (event.key !== "Escape" || trigger.getAttribute("aria-expanded") !== "true") return;
+            toggle(false);
+            trigger.focus();
+        });
+    }
+
     const panels = [
         [".ohc-total-menu", "#full-pop"],
-        [".ohc-header-search", "#sbox"],
         [".ohc-header-phone", "#pbox"],
     ];
     if (typeof window.jQuery !== "function") {
@@ -75,7 +135,6 @@
             function show(open) {
                 panel.style.display = open ? "block" : "none";
                 triggers.forEach((trigger) => trigger.setAttribute("aria-expanded", String(open)));
-                if (open && target === "#sbox") panel.querySelector('input[type="search"]')?.focus();
             }
             triggers.forEach((trigger) => {
                 if (!trigger.matches("button, a[href]")) {
@@ -163,39 +222,6 @@
             hint.role = "status";
             form.append(hint);
         }
-        hint.textContent = text[2];
+        hint.textContent = demoFormHint[locale] || demoFormHint.en;
     }, true);
-
-    const query = new URLSearchParams(location.search).get("s")?.trim();
-    if (query && main && document.body.classList.contains("home")) {
-        const results = document.createElement("section");
-        results.className = "container nma-search-results";
-        const heading = document.createElement("h1");
-        heading.textContent = text[0] + " · " + query;
-        const list = document.createElement("ul");
-        results.append(heading, list);
-        main.replaceChildren(results);
-        fetch(new URL("search.json", scriptUrl))
-            .then((response) => {
-                if (!response.ok) throw new Error("Missing search index");
-                return response.json();
-            })
-            .then((pages) => {
-                const keywords = query.toLowerCase().split(/\s+/);
-                const matches = pages.filter((page) => (
-                    page.lang.toLowerCase().split("-")[0] === locale
-                    && keywords.every((word) => page.title.toLowerCase().includes(word))
-                )).slice(0, 50);
-                for (const match of matches) {
-                    const item = document.createElement("li");
-                    const link = document.createElement("a");
-                    link.href = new URL(match.url, siteRoot).href;
-                    link.textContent = match.title;
-                    item.append(link);
-                    list.append(item);
-                }
-                if (!matches.length) list.textContent = text[1];
-            })
-            .catch(() => { list.textContent = text[1]; });
-    }
 })();

@@ -1,0 +1,158 @@
+.home-visit .reservation .nma-home-visit-trigger {
+    display: flex;
+    width: min(630px, 100%);
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    border: 0;
+    border-radius: 100px;
+    background: #d4494f;
+    color: #fff;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.nma-home-visit-dialog {
+    box-sizing: border-box;
+    width: min(42rem, calc(100% - 1.5rem));
+    max-height: calc(100% - 1.5rem);
+    padding: 0;
+    overflow: auto;
+    color: var(--nma-navy);
+    background: #fff;
+    border: 1px solid var(--nma-line);
+    border-radius: 1rem;
+    box-shadow: 0 1.25rem 3rem #17335f38;
+}
+
+.nma-home-visit-dialog::backdrop {
+    background: #17284480;
+}
+
+.nma-home-visit-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: 1.1rem clamp(.75rem, 4vw, 1.5rem);
+    border-bottom: 1px solid var(--nma-line);
+}
+
+.nma-home-visit-heading h2 {
+    margin: 0;
+    font-size: clamp(1.25rem, 4vw, 1.6rem);
+    line-height: 1.3;
+}
+
+.nma-home-visit-content {
+    padding: 1rem clamp(.75rem, 4vw, 1.5rem) 1.35rem;
+}
+
+.nma-home-visit-form,
+.nma-home-visit-field {
+    display: grid;
+    gap: .65rem;
+}
+
+.nma-home-visit-form[hidden],
+.nma-home-visit-content [hidden] {
+    display: none;
+}
+
+.nma-home-visit-field {
+    min-width: 0;
+    gap: .3rem;
+    font-weight: 600;
+}
+
+.nma-home-visit-field :is(input, select, textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.5rem;
+    padding: .4rem .65rem;
+    border: 1px solid #9aacc0;
+    border-radius: .45rem;
+    color: inherit;
+    background: #fff;
+    font: inherit;
+    font-weight: 400;
+}
+
+.nma-home-visit-when {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: .65rem;
+}
+
+.nma-home-visit-hint,
+.nma-home-visit-status {
+    margin: 0;
+    line-height: 1.45;
+}
+
+.nma-home-visit-status {
+    margin-bottom: .6rem;
+}
+
+.nma-home-visit-status:empty {
+    display: none;
+}
+
+.nma-home-visit-status[data-error="true"] {
+    color: #a32335;
+}
+
+.nma-home-visit-status + .nma-home-visit-secondary {
+    margin-bottom: .65rem;
+}
+
+.nma-home-visit-consent {
+    display: flex;
+    align-items: start;
+    gap: .5rem;
+    padding-block: .2rem;
+}
+
+.nma-home-visit-consent input {
+    flex: 0 0 auto;
+    margin-top: .25rem;
+}
+
+.nma-home-visit-consent a {
+    color: var(--nma-teal);
+    text-decoration: underline;
+}
+
+.nma-home-visit-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.nma-home-visit-primary,
+.nma-home-visit-secondary {
+    padding: .5rem .9rem;
+    min-height: 2.5rem;
+    border: 1px solid #9aacc0;
+    border-radius: .6rem;
+    color: var(--nma-teal);
+    background: #fff;
+    font: inherit;
+    font-weight: 700;
+}
+
+.nma-home-visit-primary {
+    border-color: var(--nma-teal);
+    background: var(--nma-teal);
+    color: #fff;
+}
+
+.nma-home-visit-dialog :is(input, select, textarea, button, a):focus-visible {
+    outline: 2px solid var(--nma-teal);
+    outline-offset: 2px;
+}
+
+.nma-home-visit-primary:disabled,
+.nma-home-visit-secondary:disabled {
+    opacity: .6;
+}

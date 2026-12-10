@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from json import dumps
+from tempfile import TemporaryDirectory
 from threading import Barrier
 import unittest
 from pathlib import Path
@@ -19,6 +20,7 @@ from app.database import CLINIC_TZ, Database
 from app.domain import AppointmentStatus, Role
 from app.main import create_app
 from app.models import AccessToken, Appointment, Doctor, Schedule, Specialty, User
+from app.provision_nma_accounts import _write_credentials, provision_nma_accounts
 from app.security import create_access_token, hash_password
 from app.seed import seed_demo_data, seed_nma_data
 
@@ -501,6 +503,56 @@ class ClinicApiTests(unittest.TestCase):
         self.assertEqual([item["id"] for item in appointments], [appointment["id"]])
         self.expect(self.client.get("/appointments", headers=patient, params={"status": "typo"}), 422)
 
+    def test_booking_contacts_are_saved_and_kept_when_rescheduled(self):
+        patient = self.auth(PATIENT_ID)
+        request = {"doctor_id": DOCTOR_ID, "starts_at": "2026-11-16T09:00:00+05:00"}
+        for contacts in (
+            {"primary_contact": "patient@example.com"},
+            {"contact_name": "Dana Omar", "primary_contact": None},
+            {"contact_name": "Dana Omar", "primary_contact": "not a phone or email"},
+            {"contact_name": "Dana Omar", "primary_contact": "patient@example.com", "fallback_contact": "xyz"},
+        ):
+            with self.subTest(contacts=contacts):
+                self.expect(self.client.post("/appointments", headers=patient, json={**request, **contacts}), 422)
+
+        contacts = {
+            "contact_name": "Dana Omar",
+            "primary_contact": "+7 (700) 123-45-67",
+            "fallback_contact": "another@example.com",
+        }
+        booking = self.expect(
+            self.client.post("/appointments", headers=patient, json={**request, **contacts}), 201,
+        )
+        self.assertEqual({name: booking[name] for name in contacts}, contacts)
+        with self.database.session_factory() as session:
+            persisted = session.get(Appointment, booking["id"])
+            self.assertEqual({name: getattr(persisted, name) for name in contacts}, contacts)
+
+        moved = self.expect(self.client.patch(
+            f"/appointments/{booking['id']}/reschedule",
+            headers=patient,
+            json={"starts_at": "2026-11-16T09:30:00+05:00"},
+        ), 200)
+        self.assertEqual({name: moved[name] for name in contacts}, contacts)
+        other_patient = self.auth(SECOND_PATIENT_ID)
+        self.assertEqual(self.expect(self.client.get("/appointments", headers=other_patient), 200), [])
+        self.assertEqual(self.expect(self.client.get("/appointments", headers=patient), 200), [moved])
+
+        another = self.expect(self.client.post("/appointments", headers=patient, json={
+            **request, **contacts, "primary_contact": "patient@example.com", "fallback_contact": " ",
+        }), 201)
+        self.assertIsNone(another["fallback_contact"])
+
+    def test_appointment_contact_migration_keeps_a_legacy_booking(self):
+        legacy = self.expect(self.book(), 201)
+        self.migrate("0005_home_visit_requests", downgrade=True)
+        self.migrate("head")
+
+        visits = self.expect(self.client.get("/appointments", headers=self.auth(PATIENT_ID)), 200)
+        self.assertEqual(visits[0]["id"], legacy["id"])
+        for field in ("contact_name", "primary_contact", "fallback_contact"):
+            self.assertIsNone(visits[0][field])
+
     def test_same_slot_concurrent_booking_has_one_winner(self):
         barrier = Barrier(2, timeout=5)
 
@@ -739,6 +791,52 @@ class ClinicApiTests(unittest.TestCase):
             self.assertFalse(session.get(Doctor, doctor["id"]).is_active)
             self.assertIsNone(session.get(Schedule, (doctor["id"], 0)))
             self.assertEqual(session.get(Appointment, visit["id"]).doctor_id, doctor["id"])
+
+    def test_local_nma_provisioning_enables_the_roster_and_a_separate_admin(self):
+        admin_email = "nma-admin@example.com"
+        booked = self.expect(self.book(), 201)
+        with self.database.session_factory.begin() as session:
+            existing_admin_hash = session.get(User, ADMIN_ID).password_hash
+            credentials = provision_nma_accounts(session, admin_email=admin_email)
+
+        directory = self.expect(self.client.get("/doctors"), 200)
+        roster = [doctor for doctor in directory if doctor["id"] not in (DOCTOR_ID, SECOND_DOCTOR_ID)]
+        doctors = [item for item in credentials if item.role == Role.DOCTOR]
+        self.assertEqual(len(doctors), 26)
+        self.assertEqual({item.name for item in doctors}, {doctor["name"] for doctor in roster})
+        self.assertEqual(len({item.email for item in credentials}), 27)
+        self.assertEqual(len({item.password for item in credentials}), 27)
+        for item in credentials:
+            with self.subTest(role=item.role, name=item.name):
+                actor = self.bearer(self.login(item.email, item.password))
+                self.assertEqual(self.expect(self.client.get("/auth/me", headers=actor), 200)["role"], item.role)
+                if item.role == Role.DOCTOR:
+                    self.expect(self.client.get("/doctors/me/schedule", headers=actor), 200)
+                    self.expect(self.client.get("/admin/reviews", headers=actor), 403)
+                else:
+                    self.expect(self.client.get("/admin/reviews", headers=actor), 200)
+
+        doctor_id = roster[0]["id"]
+        with self.database.session_factory.begin() as session:
+            profile = session.get(Doctor, doctor_id)
+            existing_doctor_hash = profile.user.password_hash
+            profile.is_active = False
+            session.delete(session.get(Schedule, (doctor_id, 1)))
+            self.assertEqual(provision_nma_accounts(session, admin_email=admin_email), [])
+        with self.database.session_factory() as session:
+            self.assertEqual(session.get(User, ADMIN_ID).password_hash, existing_admin_hash)
+            self.assertEqual(session.get(User, doctor_id).password_hash, existing_doctor_hash)
+            self.assertFalse(session.get(Doctor, doctor_id).is_active)
+            self.assertIsNone(session.get(Schedule, (doctor_id, 1)))
+            self.assertEqual(session.get(Appointment, booked["id"]).doctor_id, DOCTOR_ID)
+
+        with TemporaryDirectory() as folder:
+            destination = Path(folder) / "local-credentials.csv"
+            _write_credentials(destination, credentials)
+            original = destination.read_bytes()
+            with self.assertRaises(FileExistsError):
+                _write_credentials(destination, credentials)
+            self.assertEqual(destination.read_bytes(), original)
 
     def test_migration_downgrade_and_upgrade(self):
         self.migrate("base", downgrade=True)

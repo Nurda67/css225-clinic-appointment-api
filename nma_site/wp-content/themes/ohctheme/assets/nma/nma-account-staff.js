@@ -345,11 +345,12 @@ async function approvalQueue(panel, config) {
 
 export async function renderAdmin(root) {
     const accounts = newPanel("Doctor accounts");
+    const homeVisits = newPanel("Home visit requests");
     const replacements = newPanel("Shift replacements");
     const reviews = newPanel("Review moderation");
     const certificates = newPanel("Attendance certificates");
     const alerts = newPanel("Notifications");
-    root.replaceChildren(accounts.node, replacements.node, reviews.node, certificates.node, alerts.node);
+    root.replaceChildren(accounts.node, homeVisits.node, replacements.node, reviews.node, certificates.node, alerts.node);
     const doctors = new Map();
     const doctorName = (id) => doctors.get(id)?.name ?? "Doctor #" + id;
     let refreshChoices = () => {};
@@ -371,6 +372,17 @@ export async function renderAdmin(root) {
             doctors.set(doctor.id, doctor);
             refreshChoices();
         })]),
+        load(homeVisits, async () => {
+            const requests = await api("/admin/home-visit-requests");
+            if (!requests.length) return [empty("No home visit requests.")];
+            return requests.map((request) => card(
+                el("h3", {}, request.name),
+                empty(request.doctor_name + " · " + visitTime(request.preferred_at)),
+                empty(request.address),
+                empty("Contact: " + request.primary_contact),
+                request.fallback_contact && empty("Backup contact: " + request.fallback_contact),
+            ));
+        }),
         load(replacements, async () => {
             const [, offers] = await Promise.all([doctorDirectory(), api("/shift-replacements")]);
             const list = el("div", { class: "nma-account-list" }, replacementList(offers, doctorName));

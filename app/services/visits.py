@@ -79,6 +79,10 @@ def _book_locked(
     patient_id: int,
     doctor: Doctor,
     starts_at: datetime,
+    *,
+    contact_name: str | None = None,
+    primary_contact: str | None = None,
+    fallback_contact: str | None = None,
 ) -> Appointment:
     start, end = get_booking_slot(session, doctor, starts_at)
     ensure_slot_free(session, patient_id, doctor.id, start, end)
@@ -88,6 +92,9 @@ def _book_locked(
         starts_at=start,
         ends_at=end,
         status=AppointmentStatus.BOOKED,
+        contact_name=contact_name,
+        primary_contact=primary_contact,
+        fallback_contact=fallback_contact,
     )
     session.add(appointment)
     session.flush()
@@ -95,11 +102,20 @@ def _book_locked(
 
 
 def book_appointment(
-    session: Session, patient_id: int, doctor_id: int, starts_at: datetime
+    session: Session, patient_id: int, doctor_id: int, starts_at: datetime,
+    *,
+    contact_name: str | None = None,
+    primary_contact: str | None = None,
+    fallback_contact: str | None = None,
 ) -> Appointment:
     lock_patient(session, patient_id)
     doctor = get_doctor(session, doctor_id, lock=True)
-    appointment = _book_locked(session, patient_id, doctor, starts_at)
+    appointment = _book_locked(
+        session, patient_id, doctor, starts_at,
+        contact_name=contact_name,
+        primary_contact=primary_contact,
+        fallback_contact=fallback_contact,
+    )
     waitlist.expire_slot_offers(session, doctor.id, appointment.starts_at)
     return appointment
 

@@ -8,23 +8,75 @@
   <title>My Account · NMA</title>
   <link rel="icon" href="/wp-content/themes/ohctheme/assets/nma/icon.svg">
   <link rel="stylesheet" href="/wp-content/themes/ohctheme/assets/css/ohc-style.css@ver=1.0.11.css">
-  <link rel="stylesheet" href="/wp-content/themes/ohctheme/assets/nma/nma-layout.css?v=2">
-  <script type="module" src="/wp-content/themes/ohctheme/assets/nma/nma-account.js?v=2"></script>
+  <link rel="stylesheet" href="/wp-content/themes/ohctheme/assets/nma/nma-layout.css?v=3">
+  <link rel="stylesheet" href="/wp-content/themes/ohctheme/assets/nma/nma-home-visit.css">
+  <script type="module" src="/wp-content/themes/ohctheme/assets/nma/nma-account.js?v=5"></script>
 </head>
 <body class="nma-account-page">
   <a class="nma-account-skip" href="#nma-account">Skip to content</a>
   <header class="nma-account-header">
-    <div class="nma-account-width nma-account-top">
-      <a class="nma-account-logo" href="/" aria-label="NMA home">
+    <div class="nma-account-top">
+      <a class="nma-account-logo" href="/" data-site-path="/" aria-label="NMA">
         <img src="/wp-content/themes/ohctheme/assets/images/site-logo.svg" alt="NMA" width="172" height="44">
       </a>
       <nav class="nma-account-nav" aria-label="NMA navigation">
-        <a id="nma-account-patient-link" href="/laboratory/patients/">LAB for Patient</a>
-        <a href="/laboratory/healthcare-professionals/">LAB for Doctor</a>
-        <a href="/clinic/">Clinic</a>
-        <a href="/laboratory/patients/self-test/">Self-Test</a>
+        <a data-site-path="/laboratory/patients/" data-header-label="patient" href="/laboratory/patients/">LAB for Patient</a>
+        <a data-site-path="/laboratory/healthcare-professionals/" data-header-label="doctor" href="/laboratory/healthcare-professionals/">LAB for Doctor</a>
+        <a data-site-path="/clinic/" data-header-label="clinic" href="/clinic/">Clinic</a>
+        <a data-site-path="/laboratory/patients/self-test/" data-header-label="selfTest" href="/laboratory/patients/self-test/">Self-Test</a>
       </nav>
-      <button class="btn nma-action nma-secondary" type="button" id="nma-sign-out" hidden>Sign Out</button>
+      <div class="nma-account-tools">
+        <details class="nma-account-popover">
+          <summary class="nma-account-icon" data-header-label="contact" aria-label="Contact">
+            <img class="nma-account-phone-icon" src="/wp-content/themes/ohctheme/assets/css/images/common/ico-call.png" alt="" width="23" height="23">
+          </summary>
+          <div class="nma-account-popover-content">
+            <a href="tel:+77777777777">+7 777 777 77 77</a>
+            <a data-site-path="/help-center/" data-header-label="help" href="/help-center/">Help Center</a>
+          </div>
+        </details>
+        <details class="nma-account-popover nma-account-search">
+          <summary class="nma-account-icon" aria-label="Search">
+            <span class="nma-account-search-icon" aria-hidden="true"></span>
+          </summary>
+          <form class="nma-account-popover-content" role="search" method="get" action="/">
+            <input type="search" name="s" aria-label="Search" required>
+            <button class="nma-account-search-button" type="submit">Search</button>
+          </form>
+        </details>
+        <details class="nma-account-popover nma-account-access">
+          <summary class="nma-account-icon" data-header-label="account" aria-label="My Account">
+            <span class="ohc-signin-icon" aria-hidden="true"></span>
+          </summary>
+          <div class="nma-account-popover-content">
+            <a id="nma-header-sign-in" data-header-label="signIn" href="/sign-in-email/?next=%2Faccount%2F">Sign In</a>
+            <a id="nma-header-register" data-site-path="/sign-up/" data-header-label="register" href="/sign-up/">Register</a>
+            <a id="nma-header-account-link" data-header-label="account" href="/account/" hidden>My Account</a>
+            <button id="nma-sign-out" data-header-label="signOut" type="button" hidden>Sign Out</button>
+          </div>
+        </details>
+        <div class="menu-item-type-language">
+          <select class="select language-select" id="nma-account-language" data-header-label="language" aria-label="Language">
+            <option value="en">EN</option>
+            <option value="ru">RU</option>
+            <option value="kk">KZ</option>
+            <option value="ko">KR</option>
+          </select>
+        </div>
+        <details class="nma-account-popover">
+          <summary class="nma-account-icon ohc-total-menu" data-header-label="menu" aria-label="Site menu">
+            <span class="toggle__span" aria-hidden="true"></span>
+          </summary>
+          <nav class="nma-account-popover-content" data-header-label="menu" aria-label="Site menu">
+            <a data-site-path="/laboratory/patients/" data-header-label="patient" href="/laboratory/patients/">LAB for Patient</a>
+            <a data-site-path="/laboratory/healthcare-professionals/" data-header-label="doctor" href="/laboratory/healthcare-professionals/">LAB for Doctor</a>
+            <a data-site-path="/clinic/" data-header-label="clinic" href="/clinic/">Clinic</a>
+            <a data-site-path="/laboratory/patients/self-test/" data-header-label="selfTest" href="/laboratory/patients/self-test/">Self-Test</a>
+            <a data-site-path="/clinic/clinic-reservation/" data-header-label="appointment" href="/clinic/clinic-reservation/">Appointment</a>
+            <a data-site-path="/help-center/" data-header-label="help" href="/help-center/">Help Center</a>
+          </nav>
+        </details>
+      </div>
     </div>
   </header>
   <main class="nma-account-width" id="nma-account">
@@ -33,8 +85,11 @@
         <h1>My Account</h1>
         <p id="nma-account-profile"></p>
       </div>
-      <a class="btn nma-action" id="nma-account-directory-link" href="/clinic/clinic-reservation/">Appointment</a>
-      <button class="btn nma-action" id="nma-book-appointment" type="button" aria-haspopup="dialog" hidden>Book appointment</button>
+      <div class="nma-account-actions nma-account-heading-actions">
+        <a class="btn nma-action" id="nma-account-directory-link" data-site-path="/clinic/clinic-reservation/" href="/clinic/clinic-reservation/">Appointment</a>
+        <button class="btn nma-action" id="nma-book-appointment" type="button" aria-haspopup="dialog" hidden>Book appointment</button>
+        <button class="btn nma-action nma-secondary" id="nma-request-home-visit" type="button" aria-haspopup="dialog" aria-controls="nma-home-visit-dialog" hidden>Request a home visit</button>
+      </div>
     </div>
     <p class="nma-account-status" id="nma-account-status" role="status"></p>
     <div id="nma-account-panel"></div>

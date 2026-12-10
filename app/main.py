@@ -15,7 +15,7 @@ from app.errors import (
     handle_validation_error,
 )
 from app.nma_site import mount_nma
-from app.routers import auth, booking_workflows, directory, encounters, outcomes, schedule, visits
+from app.routers import auth, booking_workflows, directory, encounters, home_visits, outcomes, schedule, visits
 
 
 def create_app(database: Database | None = None) -> FastAPI:
@@ -50,6 +50,7 @@ def create_app(database: Database | None = None) -> FastAPI:
     application.include_router(booking_workflows.router)
     application.include_router(encounters.router)
     application.include_router(outcomes.router)
+    application.include_router(home_visits.router)
     mount_nma(application)
     return application
 

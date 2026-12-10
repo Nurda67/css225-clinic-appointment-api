@@ -52,7 +52,7 @@
 
 .nma-directory-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
   gap: 1.25rem;
 }
 
@@ -68,7 +68,7 @@
   background: #fff;
 }
 
-.nma-directory-card .entry-card-thumb {
+.nma-directory-thumb {
   inline-size: 100%;
   margin: 0;
   overflow: hidden;
@@ -77,15 +77,17 @@
   background: var(--nma-pale-blue);
 }
 
-.nma-directory-card .entry-card-thumb img {
+.nma-directory-thumb img {
+  display: block;
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
   object-position: top;
 }
 
-.nma-directory-card .entry-card-content {
+.nma-directory-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.7rem;
 }
 
@@ -97,6 +99,9 @@
 
 .nma-directory-card .btn {
   justify-self: start;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   white-space: normal;
   text-align: start;
 }

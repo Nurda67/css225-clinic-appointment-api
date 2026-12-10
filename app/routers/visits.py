@@ -29,7 +29,12 @@ def post_appointment(
     data: AppointmentInput, patient: Patient, session: DatabaseSession
 ) -> Appointment:
     """Book an available slot for the authenticated patient."""
-    return visits.book_appointment(session, patient.id, data.doctor_id, data.starts_at)
+    return visits.book_appointment(
+        session, patient.id, data.doctor_id, data.starts_at,
+        contact_name=data.contact_name,
+        primary_contact=data.primary_contact,
+        fallback_contact=data.fallback_contact,
+    )
 
 
 @router.get(

@@ -441,6 +441,76 @@ function showDoctor(doctor, defaults, context) {
     }).catch((error) => reviews.replaceChildren(element("p", {role: "status"}, messageFor(error, text))));
 }
 
+const directorySpecialties = {
+    "anesthesiology": {
+        en: ["Anaesthesiology", "Anesthesiologist"], ru: ["Анестезиология"], kk: ["Анестезиология"], ko: ["마취과", "마취통증의학과"],
+    },
+    "cardiology": {
+        en: ["Cardiologist"], ru: ["Кардиология"], kk: ["Кардиология", "Жүрек дәрігері"], ko: ["심장내과", "순환기내과"],
+    },
+    "dermatology": {
+        en: ["Dermatologist"], ru: ["Дерматология"], kk: ["Дерматология"], ko: ["피부과"],
+    },
+    "endocrinology": {
+        en: ["Endocrinologist"], ru: ["Эндокринология"], kk: ["Эндокринология"], ko: ["내분비내과"],
+    },
+    "endoscopy": {
+        en: ["Endoscopist"], ru: ["Эндоскопия", "Эндоскопист"], kk: ["Эндоскопия", "Эндоскопист"], ko: ["내시경과"],
+    },
+    "family medicine": {
+        en: ["Family physician", "Family doctor"], ru: ["Семейная медицина", "Семейный врач"],
+        kk: ["Отбасылық медицина", "Отбасылық дәрігер"], ko: ["가정의학과"],
+    },
+    "gastroenterology": {
+        en: ["Gastroenterologist"], ru: ["Гастроэнтерология"], kk: ["Гастроэнтерология"], ko: ["소화기내과"],
+    },
+    "general practice": {
+        en: ["General practitioner"], ru: ["Общая врачебная практика", "Терапевт", "Врач общей практики"],
+        kk: ["Жалпы дәрігерлік практика", "Жалпы практика дәрігері", "Терапевт"], ko: ["일반진료", "일반의"],
+    },
+    "neurology": {
+        en: ["Neurologist"], ru: ["Неврология", "Невропатолог"], kk: ["Невропатология", "Неврология"], ko: ["신경내과"],
+    },
+    "obstetrics and gynecology": {
+        en: ["Obstetrician", "Gynecologist", "Gynaecology"], ru: ["Акушерство и гинекология", "Гинеколог"],
+        kk: ["Акушерлік және гинекология", "Гинеколог"], ko: ["산부인과"],
+    },
+    "oncology": {
+        en: ["Oncologist"], ru: ["Онкология"], kk: ["Онкология"], ko: ["종양내과"],
+    },
+    "ophthalmology": {
+        en: ["Ophthalmologist"], ru: ["Офтальмология", "Окулист"], kk: ["Офтальмология", "Көз дәрігері"], ko: ["안과"],
+    },
+    "orthopaedic surgery": {
+        en: ["Orthopedic surgery", "Orthopaedist", "Orthopedist"],
+        ru: ["Ортопедия", "Ортопедическая хирургия"], kk: ["Ортопедия", "Ортопедиялық хирургия"], ko: ["정형외과"],
+    },
+    "otolaryngology": {
+        en: ["Otolaryngologist", "ENT"], ru: ["Отоларингология", "Оториноларингология", "ЛОР"],
+        kk: ["Оториноларингология", "Отоларингология", "ЛОР"], ko: ["이비인후과"],
+    },
+    "pediatrics": {
+        en: ["Paediatrics", "Pediatrician"], ru: ["Педиатрия"], kk: ["Педиатрия", "Балалар дәрігері"], ko: ["소아청소년과", "소아과"],
+    },
+    "physical therapy": {
+        en: ["Physical therapist", "Physiotherapy", "Physiotherapist"], ru: ["Физиотерапия", "Физиотерапевт"],
+        kk: ["Физиотерапия", "Физиотерапевт"], ko: ["물리치료과"],
+    },
+    "pulmonology": {
+        en: ["Pulmonologist"], ru: ["Пульмонология"], kk: ["Пульмонология"], ko: ["호흡기내과"],
+    },
+    "radiology": {
+        en: ["Radiologist"], ru: ["Радиология", "Рентгенолог"], kk: ["Радиология", "Рентгенолог"], ko: ["영상의학과"],
+    },
+    "urology": {
+        en: ["Urologist"], ru: ["Урология"], kk: ["Урология"], ko: ["비뇨의학과", "비뇨기과"],
+    },
+};
+
+function normalizeDirectoryQuery(value) {
+    return value.normalize("NFKC").toLowerCase().replaceAll("ё", "е").trim().replace(/\s+/g, " ");
+}
+
 function mountDirectory(container, context) {
     const {locale, text} = context;
     const search = element("input", {type: "search", id: "nma-doctor-search", class: "form-control", maxlength: 120});
@@ -463,14 +533,20 @@ function mountDirectory(container, context) {
     let loading;
     let activeDoctors = [];
 
+    function specialtyNames(name) {
+        const titles = directorySpecialties[normalizeDirectoryQuery(name)];
+        const localized = locale === "en" ? [] : titles?.[locale] || [];
+        return [...localized, name, ...(titles?.en || [])];
+    }
+
     function card(doctor) {
         const view = element("button", {type: "button", class: "btn btn-sm btn-round-sm"}, text.view);
         view.addEventListener("click", () => showDoctor(doctor, {}, context));
-        return element("article", {class: "entry-card nma-directory-card"},
-            element("figure", {class: "entry-card-thumb"},
+        return element("article", {class: "nma-directory-card"},
+            element("figure", {class: "nma-directory-thumb"},
                 element("img", {src: doctor.photo || poster, alt: "", loading: "lazy", width: 320, height: 320})),
-            element("div", {class: "entry-card-content"},
-                element("h3", {class: "entry-card-title ohc-hs-4"}, doctor.name),
+            element("div", {class: "nma-directory-content"},
+                element("h3", {class: "ohc-hs-4"}, doctor.name),
                 element("p", {}, doctor.specialty_name), view));
     }
 
@@ -478,7 +554,7 @@ function mountDirectory(container, context) {
         loading?.abort();
         loading = new AbortController();
         const {signal} = loading;
-        const query = search.value.trim().toLowerCase();
+        const query = normalizeDirectoryQuery(search.value);
         const specialtyId = Number(specialty.value);
         issue(status, text.wait);
         try {
@@ -486,15 +562,17 @@ function mountDirectory(container, context) {
             if (signal.aborted) return;
             activeDoctors = doctors.map((doctor) => {
                 const profile = profiles.get(doctor.name);
+                const name = profile?.names[locale] || doctor.name;
+                const specialties = specialtyNames(doctor.specialty_name);
                 return {
-                    ...doctor, name: profile?.names[locale] || doctor.name,
+                    ...doctor, name, specialty_name: specialties[0],
                     originalName: doctor.name, photo: profile?.photo,
+                    searchTerms: [name, doctor.name, ...specialties].map(normalizeDirectoryQuery),
                 };
             });
             const matches = activeDoctors.filter((doctor) =>
                 (!specialtyId || doctor.specialty_id === specialtyId) &&
-                [doctor.name, doctor.originalName, doctor.specialty_name].some((value) =>
-                    value.toLowerCase().includes(query)));
+                doctor.searchTerms.some((term) => term.includes(query)));
             results.replaceChildren(...matches.map(card));
             issue(status, matches.length ? "" : text.noDoctors);
             if (reopen) {
@@ -513,6 +591,9 @@ function mountDirectory(container, context) {
     filter.addEventListener("submit", (event) => {
         event.preventDefault();
         loadDoctors();
+    });
+    search.addEventListener("input", () => {
+        if (!search.value.trim()) loadDoctors();
     });
     specialty.addEventListener("change", loadDoctors);
     const archive = container.querySelector(".list-type-clinic-reservation, .list-type-staff, .filter-type-term");
@@ -533,8 +614,10 @@ function mountDirectory(container, context) {
     });
 
     api("/specialties").then((specialties) => {
-        for (const item of specialties) {
-            specialty.append(element("option", {value: item.id}, item.name));
+        const options = specialties.map(({id, name}) => ({id, label: specialtyNames(name)[0]}));
+        options.sort((left, right) => left.label.localeCompare(right.label, locale));
+        for (const {id, label} of options) {
+            specialty.append(element("option", {value: id}, label));
         }
     }).catch(() => {
         // Searching by name remains available while the specialty service is unreachable.
@@ -546,10 +629,12 @@ function mountDirectory(container, context) {
 export function initEntry(siteRoot, locale) {
     const text = translations[locale] || translations.en;
     const prefix = localePrefixes[locale] || "";
+    const account = new URL("account/", siteRoot);
+    if (prefix) account.searchParams.set("lang", locale);
     const routes = {
         login: new URL(prefix + accountRoutes.login, siteRoot),
         register: new URL(prefix + accountRoutes.register, siteRoot),
-        account: new URL("account/", siteRoot),
+        account,
     };
     const current = new URL(location.href);
     const kind = accountPage(current);

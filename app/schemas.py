@@ -1,4 +1,5 @@
 from datetime import date as Date, datetime, time
+import re
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -11,6 +12,8 @@ from pydantic import (
     SecretStr,
     StrictBool,
     StringConstraints,
+    TypeAdapter,
+    ValidationError,
     field_serializer,
     field_validator,
     model_validator,
@@ -43,6 +46,7 @@ def lowercase_email(value: object) -> object:
 
 
 AccountEmail = Annotated[EmailStr, BeforeValidator(lowercase_email)]
+contact_email = TypeAdapter(EmailStr)
 
 
 class LoginInput(BaseModel):
@@ -197,6 +201,33 @@ class SlotChoice(RequestBody):
 
 class AppointmentInput(SlotChoice):
     doctor_id: int = Field(strict=True, gt=0, examples=[3])
+    contact_name: Name | None = None
+    primary_contact: str | None = Field(default=None, max_length=320)
+    fallback_contact: str | None = Field(default=None, max_length=320)
+
+    @field_validator("fallback_contact", mode="before")
+    @classmethod
+    def empty_optional_contact(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("primary_contact", "fallback_contact")
+    @classmethod
+    def validate_contact(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if re.fullmatch(r"\+?[0-9 .()\-]+", value) and 7 <= len(re.sub(r"[^0-9]", "", value)) <= 15:
+            return value
+        try:
+            return contact_email.validate_python(value)
+        except ValidationError:
+            raise ValueError("Enter a phone number or email address.") from None
+
+    @model_validator(mode="after")
+    def require_contact_set(self) -> "AppointmentInput":
+        contact_fields = {"contact_name", "primary_contact", "fallback_contact"}
+        if contact_fields & self.model_fields_set and (self.contact_name is None or self.primary_contact is None):
+            raise ValueError("Enter your full name and primary contact.")
+        return self
 
 
 class AppointmentUpdate(RequestBody):
@@ -212,6 +243,9 @@ class AppointmentResponse(SlotResponse):
     status: AppointmentStatus
     arrived_at: datetime | None = None
     previous_appointment_id: int | None = None
+    contact_name: str | None = None
+    primary_contact: str | None = None
+    fallback_contact: str | None = None
 
     @field_serializer("arrived_at")
     def serialize_arrival_time(self, value: datetime | None) -> str | None:

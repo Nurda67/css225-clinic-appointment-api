@@ -16,6 +16,9 @@ from app.nma_site import SITE_DIR
 from app.services.accounts import set_user_credentials
 
 
+CLINIC_SEED_LOCK = text("SELECT pg_advisory_xact_lock(225006)")
+
+
 def demo_schedule() -> list[Schedule]:
     return [
         Schedule(weekday=weekday, start=time(9), end=time(17), slot_minutes=30)
@@ -28,7 +31,7 @@ def seed_demo_data(
     demo_doctors_bookable: bool = True,
 ) -> None:
     """Set up fictional demo accounts and preserve existing credentials and clinic data."""
-    session.execute(text("SELECT pg_advisory_xact_lock(225006)"))
+    session.execute(CLINIC_SEED_LOCK)
     for specialty_id, name in [(1, "General Practice"), (2, "Cardiology")]:
         existing = session.get(Specialty, specialty_id)
         if existing is None:
@@ -82,22 +85,21 @@ def seed_demo_data(
     session.flush()
 
 
-def seed_nma_data(session: Session, *, demo_password: str, include_visit: bool = True) -> None:
-    """Populate the booking directory from the NMA website's public staff cards."""
+def load_nma_staff() -> list[tuple[str, str]]:
     roster_file = SITE_DIR / "wp-content/themes/ohctheme/assets/nma/doctor-roster.json"
     roster = json.loads(roster_file.read_text(encoding="utf-8"))
-    seed_demo_data(
-        session, demo_password=demo_password, include_visit=include_visit, demo_doctors_bookable=False,
-    )
+    return [(profile["name"], profile["specialty"]) for profile in roster]
+
+
+def seed_nma_staff(session: Session, staff: list[tuple[str, str]]) -> None:
+    """Add missing staff profiles without changing existing doctors."""
     doctors = {name.casefold() for name in session.scalars(select(User.name).join(User.doctor))}
     specialties = {
         specialty.name.casefold(): specialty for specialty in session.scalars(select(Specialty))
     }
-    for profile in roster:
-        name = profile["name"]
+    for name, specialty_name in staff:
         if name.casefold() in doctors:
             continue
-        specialty_name = profile["specialty"]
         specialty = specialties.get(specialty_name.casefold())
         if specialty is None:
             specialty = Specialty(name=specialty_name)
@@ -109,6 +111,15 @@ def seed_nma_data(session: Session, *, demo_password: str, include_visit: bool =
         ))
         doctors.add(name.casefold())
     session.flush()
+
+
+def seed_nma_data(session: Session, *, demo_password: str, include_visit: bool = True) -> None:
+    """Populate the booking directory from the NMA website's public staff cards."""
+    staff = load_nma_staff()
+    seed_demo_data(
+        session, demo_password=demo_password, include_visit=include_visit, demo_doctors_bookable=False,
+    )
+    seed_nma_staff(session, staff)
 
 
 def main() -> None:

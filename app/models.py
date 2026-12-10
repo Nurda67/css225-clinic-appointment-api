@@ -150,6 +150,11 @@ class Appointment(Base):
     __tablename__ = "appointments"
     __table_args__ = (
         CheckConstraint("ends_at > starts_at", name="ck_appointments_window"),
+        CheckConstraint(
+            "(contact_name IS NULL AND primary_contact IS NULL AND fallback_contact IS NULL) "
+            "OR (contact_name IS NOT NULL AND primary_contact IS NOT NULL)",
+            name="ck_appointments_contact_set",
+        ),
         UniqueConstraint("previous_appointment_id", name="uq_appointments_previous"),
         Index(
             "uq_appointments_active_slot",
@@ -168,6 +173,9 @@ class Appointment(Base):
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     arrived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    contact_name: Mapped[str | None] = mapped_column(String(120))
+    primary_contact: Mapped[str | None] = mapped_column(String(320))
+    fallback_contact: Mapped[str | None] = mapped_column(String(320))
     previous_appointment_id: Mapped[int | None] = mapped_column(
         ForeignKey("appointments.id", name="fk_appointments_previous", ondelete="RESTRICT")
     )
@@ -216,3 +224,17 @@ class MedicalRecord(Base):
     @property
     def patient_id(self) -> int:
         return self.appointment.patient_id
+
+
+class HomeVisitRequest(Base):
+    __tablename__ = "home_visit_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id", ondelete="RESTRICT"))
+    name: Mapped[str] = mapped_column(String(120))
+    address: Mapped[str] = mapped_column(String(500))
+    primary_contact: Mapped[str] = mapped_column(String(120))
+    fallback_contact: Mapped[str | None] = mapped_column(String(120))
+    preferred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16), server_default="pending")
