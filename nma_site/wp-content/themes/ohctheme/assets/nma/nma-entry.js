@@ -442,7 +442,7 @@ function showDoctor(doctor, defaults, context) {
 }
 
 function mountDirectory(container, context) {
-    const {text} = context;
+    const {locale, text} = context;
     const search = element("input", {type: "search", id: "nma-doctor-search", class: "form-control", maxlength: 120});
     const specialty = element("select", {id: "nma-specialty", class: "form-control"},
         element("option", {value: ""}, text.all));
@@ -454,17 +454,21 @@ function mountDirectory(container, context) {
     const catalog = element("section", {id: "nma-doctor-directory", class: "nma-live-catalog", "aria-labelledby": "nma-directory-title"},
         element("h2", {id: "nma-directory-title", class: "ohc-hs-3"}, text.directory), filter, status, results);
     const poster = new URL("staff.webp", import.meta.url);
+    const roster = api(new URL("doctor-roster.json", import.meta.url))
+        .then((profiles) => new Map(profiles.map((profile) => [profile.name, profile])))
+        .catch(() => new Map());
     const params = new URLSearchParams(location.search);
     const requestedDoctor = Number(params.get("doctor"));
     let reopen = requestedDoctor > 0;
     let loading;
+    let activeDoctors = [];
 
     function card(doctor) {
         const view = element("button", {type: "button", class: "btn btn-sm btn-round-sm"}, text.view);
         view.addEventListener("click", () => showDoctor(doctor, {}, context));
         return element("article", {class: "entry-card nma-directory-card"},
             element("figure", {class: "entry-card-thumb"},
-                element("img", {src: poster, alt: "", loading: "lazy", width: 320, height: 320})),
+                element("img", {src: doctor.photo || poster, alt: "", loading: "lazy", width: 320, height: 320})),
             element("div", {class: "entry-card-content"},
                 element("h3", {class: "entry-card-title ohc-hs-4"}, doctor.name),
                 element("p", {}, doctor.specialty_name), view));
@@ -474,22 +478,33 @@ function mountDirectory(container, context) {
         loading?.abort();
         loading = new AbortController();
         const {signal} = loading;
-        const query = new URLSearchParams();
-        if (search.value.trim()) query.set("q", search.value.trim());
-        if (specialty.value) query.set("specialty_id", specialty.value);
+        const query = search.value.trim().toLowerCase();
+        const specialtyId = Number(specialty.value);
         issue(status, text.wait);
         try {
-            const doctors = await api("/doctors?" + query, {signal});
+            const [doctors, profiles] = await Promise.all([api("/doctors", {signal}), roster]);
             if (signal.aborted) return;
-            results.replaceChildren(...doctors.map(card));
-            issue(status, doctors.length ? "" : text.noDoctors);
+            activeDoctors = doctors.map((doctor) => {
+                const profile = profiles.get(doctor.name);
+                return {
+                    ...doctor, name: profile?.names[locale] || doctor.name,
+                    originalName: doctor.name, photo: profile?.photo,
+                };
+            });
+            const matches = activeDoctors.filter((doctor) =>
+                (!specialtyId || doctor.specialty_id === specialtyId) &&
+                [doctor.name, doctor.originalName, doctor.specialty_name].some((value) =>
+                    value.toLowerCase().includes(query)));
+            results.replaceChildren(...matches.map(card));
+            issue(status, matches.length ? "" : text.noDoctors);
             if (reopen) {
                 reopen = false;
-                const doctor = doctors.find((record) => record.id === requestedDoctor);
+                const doctor = activeDoctors.find((record) => record.id === requestedDoctor);
                 if (doctor) showDoctor(doctor, {date: params.get("date") || ""}, context);
             }
         } catch (error) {
             if (signal.aborted) return;
+            activeDoctors = [];
             results.replaceChildren();
             issue(status, messageFor(error, text), true);
         }
@@ -508,6 +523,13 @@ function mountDirectory(container, context) {
     }
     container.querySelectorAll(".list-type-clinic-reservation .meta-reservation a").forEach((link) => {
         link.href = "#nma-doctor-directory";
+        link.addEventListener("click", (event) => {
+            const name = link.closest("article")?.querySelector(".entry-card-title")?.textContent.trim();
+            const doctor = activeDoctors.find((entry) => entry.name === name || entry.originalName === name);
+            if (!doctor) return;
+            event.preventDefault();
+            showDoctor(doctor, {}, context);
+        });
     });
 
     api("/specialties").then((specialties) => {
@@ -571,5 +593,5 @@ export function initEntry(siteRoot, locale) {
     refreshSession();
     if (kind && form) mountAccountForm(form, kind, routes, text, session.user);
     const directory = main?.querySelector("article .wp-block-post-content");
-    if (directory && directoryPage(current)) mountDirectory(directory, {routes, text, session});
+    if (directory && directoryPage(current)) mountDirectory(directory, {routes, locale, text, session});
 }

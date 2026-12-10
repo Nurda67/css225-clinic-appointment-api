@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, time, timedelta
 from os import getenv
 
@@ -11,10 +12,21 @@ from app.database import CLINIC_TZ, Database, now
 from app.domain import Role
 from app.errors import DomainError
 from app.models import Appointment, Doctor, Schedule, Specialty, User
+from app.nma_site import SITE_DIR
 from app.services.accounts import set_user_credentials
 
 
-def seed_demo_data(session: Session, *, demo_password: str, include_visit: bool = True) -> None:
+def demo_schedule() -> list[Schedule]:
+    return [
+        Schedule(weekday=weekday, start=time(9), end=time(17), slot_minutes=30)
+        for weekday in range(5)
+    ]
+
+
+def seed_demo_data(
+    session: Session, *, demo_password: str, include_visit: bool = True,
+    demo_doctors_bookable: bool = True,
+) -> None:
     """Set up fictional demo accounts and preserve existing credentials and clinic data."""
     session.execute(text("SELECT pg_advisory_xact_lock(225006)"))
     for specialty_id, name in [(1, "General Practice"), (2, "Cardiology")]:
@@ -42,13 +54,10 @@ def seed_demo_data(session: Session, *, demo_password: str, include_visit: bool 
 
     for doctor_id, specialty_id in [(3, 1), (4, 2)]:
         if session.get(Doctor, doctor_id) is None:
-            session.add(Doctor(id=doctor_id, specialty_id=specialty_id, is_active=True))
-            session.flush()
-            for weekday in range(5):
-                session.add(Schedule(
-                    doctor_id=doctor_id, weekday=weekday,
-                    start=time(9), end=time(17), slot_minutes=30,
-                ))
+            session.add(Doctor(
+                id=doctor_id, specialty_id=specialty_id,
+                is_active=demo_doctors_bookable, schedules=demo_schedule(),
+            ))
     session.flush()
     for model in (User, Specialty):
         highest_id = session.scalar(select(func.max(model.id)))
@@ -73,6 +82,35 @@ def seed_demo_data(session: Session, *, demo_password: str, include_visit: bool 
     session.flush()
 
 
+def seed_nma_data(session: Session, *, demo_password: str, include_visit: bool = True) -> None:
+    """Populate the booking directory from the NMA website's public staff cards."""
+    roster_file = SITE_DIR / "wp-content/themes/ohctheme/assets/nma/doctor-roster.json"
+    roster = json.loads(roster_file.read_text(encoding="utf-8"))
+    seed_demo_data(
+        session, demo_password=demo_password, include_visit=include_visit, demo_doctors_bookable=False,
+    )
+    doctors = {name.casefold() for name in session.scalars(select(User.name).join(User.doctor))}
+    specialties = {
+        specialty.name.casefold(): specialty for specialty in session.scalars(select(Specialty))
+    }
+    for profile in roster:
+        name = profile["name"]
+        if name.casefold() in doctors:
+            continue
+        specialty_name = profile["specialty"]
+        specialty = specialties.get(specialty_name.casefold())
+        if specialty is None:
+            specialty = Specialty(name=specialty_name)
+            specialties[specialty_name.casefold()] = specialty
+        session.add(Doctor(
+            user=User(name=name, role=Role.DOCTOR),
+            specialty=specialty,
+            schedules=demo_schedule(),
+        ))
+        doctors.add(name.casefold())
+    session.flush()
+
+
 def main() -> None:
     demo_password = getenv("DEMO_PASSWORD") or prompt_for_password()
     if not 8 <= len(demo_password) <= 128:
@@ -84,8 +122,8 @@ def main() -> None:
         raise SystemExit("Check the clinic database settings.") from None
     try:
         with database.session_factory.begin() as session:
-            seed_demo_data(session, demo_password=demo_password)
-        print("Fictional demo accounts are ready. Existing data was preserved.")
+            seed_nma_data(session, demo_password=demo_password)
+        print("NMA staff directory, demo schedules and fictional sign-in accounts are ready.")
     except (DomainError, ValueError) as error:
         raise SystemExit(str(error)) from None
     except IntegrityError:

@@ -20,7 +20,7 @@ from app.domain import AppointmentStatus, Role
 from app.main import create_app
 from app.models import AccessToken, Appointment, Doctor, Schedule, Specialty, User
 from app.security import create_access_token, hash_password
-from app.seed import seed_demo_data
+from app.seed import seed_demo_data, seed_nma_data
 
 
 PATIENT_ID = 1
@@ -715,6 +715,30 @@ class ClinicApiTests(unittest.TestCase):
             self.assertEqual(session.scalar(select(func.count()).select_from(Appointment)), 1)
             self.assertFalse(session.get(Doctor, 3).is_active)
             self.assertIsNone(session.get(Schedule, (4, 0)))
+
+    def test_nma_staff_seed_provides_bookable_profiles_and_preserves_existing_data(self):
+        with self.database.session_factory.begin() as session:
+            seed_nma_data(session, demo_password=DEMO_PASSWORD, include_visit=False)
+            seed_nma_data(session, demo_password=DEMO_PASSWORD, include_visit=False)
+
+        directory = self.expect(self.client.get("/doctors"), 200)
+        public_staff = [doctor for doctor in directory if doctor["id"] not in (DOCTOR_ID, SECOND_DOCTOR_ID)]
+        self.assertEqual(len(public_staff), 26)
+        doctor = next(item for item in public_staff if item["name"] == "Abdikhalykova Gaukhar Bazarbekovna")
+        self.assertEqual(doctor["specialty_name"], "Cardiology")
+        self.assertEqual(len(self.expect(self.slots(doctor_id=doctor["id"]), 200)), 16)
+        visit = self.expect(self.book(doctor_id=doctor["id"]), 201)
+        self.assertEqual(visit["doctor_id"], doctor["id"])
+
+        with self.database.session_factory.begin() as session:
+            self.assertIsNone(session.get(User, doctor["id"]).email)
+            session.get(Doctor, doctor["id"]).is_active = False
+            session.delete(session.get(Schedule, (doctor["id"], 0)))
+            seed_nma_data(session, demo_password=DEMO_PASSWORD, include_visit=False)
+        with self.database.session_factory() as session:
+            self.assertFalse(session.get(Doctor, doctor["id"]).is_active)
+            self.assertIsNone(session.get(Schedule, (doctor["id"], 0)))
+            self.assertEqual(session.get(Appointment, visit["id"]).doctor_id, doctor["id"])
 
     def test_migration_downgrade_and_upgrade(self):
         self.migrate("base", downgrade=True)
