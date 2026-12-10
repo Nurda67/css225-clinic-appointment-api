@@ -1,14 +1,14 @@
 # NMA · Clinic Desk API
 
-[Open NMA on Render](https://css225-clinic-desk.onrender.com/)
+[Open NMA on Render](https://css225-clinic-desk-0s90.onrender.com/)
 
 NMA uses the Clinic Desk FastAPI backend. Patients book visits and manage offers, reviews and certificates. Doctors manage their schedules and consultations. Administrators manage shift replacements, publish reviews and approve certificates.
 
 ## Assignment 8 · NMA and Clinic Desk
 
-- [NMA website](https://css225-clinic-desk.onrender.com/) opens registration and sign-in from the account menu. **Appointment** opens the clinic's live directory and available visit times.
-- [NMA account](https://css225-clinic-desk.onrender.com/account/) opens the workspace for the signed-in role. NMA uses the Clinic Desk JWT in an HttpOnly cookie. Reloading or following links on NMA keeps the session until sign-out or token expiry. API clients can continue to use JWT Bearer authentication.
-- [Swagger UI](https://css225-clinic-desk.onrender.com/docs) documents the API. Use fictional data for the coursework. The NMA location photographs are illustrative.
+- [NMA website](https://css225-clinic-desk-0s90.onrender.com/) opens registration and sign-in from the account menu. **Appointment** opens the clinic's live directory and available visit times.
+- [NMA account](https://css225-clinic-desk-0s90.onrender.com/account/) opens the workspace for the signed-in role. NMA uses the Clinic Desk JWT in an HttpOnly cookie. Reloading or following links on NMA keeps the session until sign-out or token expiry. API clients can continue to use JWT Bearer authentication.
+- [Swagger UI](https://css225-clinic-desk-0s90.onrender.com/docs) documents the API. Use fictional data for the coursework. The NMA location photographs are illustrative.
 
 The checked-in `nma_site/` directory contains the NMA frontend and local assets. Key pages such as the home, Clinic, Appointment and the account are ordinary HTML. The `nma-pages/` loader expands the remaining archived articles. FastAPI serves the site from `/` alongside the API and Swagger. The existing Render Blueprint supplies PostgreSQL and applies the Alembic migrations.
 
@@ -31,8 +31,8 @@ git worktree add --detach ../Assignment_5_InMemory b55686f
 
 The [Render Blueprint](render.yaml) runs FastAPI and the browser interface from the same service. It provisions a private PostgreSQL database in the same region, supplies `DATABASE_URL`, and generates `JWT_SECRET` and `DEMO_PASSWORD` in Render.
 
-1. Confirm that the existing `css225-clinic-desk` web service tracks the intended branch. Deploy the release from that service.
-2. The app applies the Alembic migrations through `0004_waitlist_requested_time` and seeds fictional accounts when it starts. The health check calls `/specialties` to check that the app can query PostgreSQL.
+1. Deploy the root `render.yaml` as a Blueprint linked to the `main` branch.
+2. The app applies Alembic migrations through `0004_waitlist_requested_time` and loads the NMA staff directory and fictional sign-in accounts. The `/specialties` health check verifies the PostgreSQL connection.
 3. Open `/` on the web service's HTTPS URL. Register a patient account and book a future slot. Team members with access to the service environment can use the seeded doctor and administrator credentials for role-specific testing.
 
 Use this deployment with fictional data. Free Render PostgreSQL expires after 30 days. [Render free plans](https://render.com/docs/free#free-render-postgres)
@@ -110,7 +110,7 @@ The demo accounts use the password you chose during their first seed. Passwords 
 
 ## Try the clinic workflows
 
-Dates and slots use clinic time (UTC+05:00). The demo doctors initially work weekdays. Use one of their future slots for booking scenarios. On a newly seeded database, the sample past booking belongs to the first patient and the general practice doctor. Use that booking to exercise completed-visit workflows, and use a separate started booking to demonstrate a no-show.
+The booking directory starts with the 26 profiles shown on the NMA site. Their coursework schedules run weekdays from 09:00 to 17:00 in clinic time (UTC+05:00), with 30-minute slots. On a newly seeded database, the sample past booking belongs to the first patient and the general practice demo doctor. Use it for completed-visit workflows, and use a separate started booking to demonstrate a no-show.
 
 1. **Reschedule and accept a waitlist offer.** As the first patient, book a time from **Appointment**. As the second patient, open the same doctor and date, select the booked time and join the waitlist. The first patient moves the visit under **Appointments**. The second patient accepts the offer under **Waitlist and replacements**.
 2. **Record attendance and complete a consultation.** The patient fills in the intake questionnaire under **Appointments**. Once the visit starts, the assigned doctor views the answers, marks attendance and records the consultation in their account. For a missed visit, mark it as a no-show.
@@ -123,7 +123,7 @@ Dates and slots use clinic time (UTC+05:00). The demo doctors initially work wee
 
 | Access | Method and path | Purpose |
 | --- | --- | --- |
-| Public | `GET /` | API information |
+| Public | `GET /api` | API information |
 | Public | `POST /auth/register` | Create a patient account |
 | Public | `POST /auth/login` | Authenticate with email and password and obtain a JWT |
 | Signed in | `GET /auth/me` | Read your profile and role |
@@ -153,11 +153,11 @@ The workflow operations appear in the appointment, waitlist, notification, shift
 
 Try registration with a new email. Repeat it with uppercase characters in the same address for `409`. Try login with an incorrect password for `401`, then use the correct one for `200`. Call `GET /appointments` before authorizing for `401`.
 
-1. Call `GET /` for API information. Open `GET /specialties`, `GET /doctors` with `specialty_id=1`, and `GET /doctors/3`. Try `GET /doctors/999` for a `404`. Pick an upcoming weekday in the clinic time zone (UTC+05:00). Call `GET /doctors/3/slots` with that `date`, then copy a `starts_at` value from the response.
+1. In your local database, authorize as `admin@example.com` and enable the general practice demo doctor with `PATCH /doctors/3` and `{"is_active":true}`. Call `GET /api` for API information. Open `GET /specialties`, `GET /doctors` with `specialty_id=1`, and `GET /doctors/3`. Try `GET /doctors/999` for a `404`. Pick an upcoming weekday in the clinic time zone (UTC+05:00). Call `GET /doctors/3/slots` with that `date`, then copy a `starts_at` value from the response.
 2. Authorize as `patient@example.com` and send `POST /appointments` with `doctor_id` set to `3` and the copied `starts_at` timestamp. Expect `201`. List your visits with `GET /appointments?status=booked`. Retry the same booking as `patient2@example.com` for `409`. A timestamp without an offset gives `422`. Try `PATCH /appointments/{appointment_id}` as the second patient with `{"status":"cancelled"}` for `403`. As `patient@example.com`, cancel the booking and check that its slot is available again.
 3. Authorize as `doctor@example.com` and view `GET /doctors/me/schedule` and `GET /appointments`. Set Saturday (`5`) with `PUT /doctors/me/schedule/5` and `{"start":"09:00","end":"12:00","slot_minutes":30}`. Add an upcoming Saturday via `POST /doctors/me/days-off` with `{"date":"YYYY-MM-DD"}`. Confirm the date has zero public slots, then delete it via `DELETE /doctors/me/days-off/{day}` and check that the slots return. An `end` earlier than `start` gives `422`.
 4. Still as `doctor@example.com`, find the seeded past booked appointment in `GET /appointments` and complete it via `POST /appointments/{appointment_id}/medical-record` with `{"diagnosis":"Fictional observation","notes":"Follow-up planned"}`. Expect `201`; repeating the request gives `409`. View `GET /patients/1/medical-records` as `doctor@example.com` and `patient@example.com`. Try it as `doctor2@example.com`, `patient2@example.com`, or `admin@example.com` for `403`.
-5. Authorize as `admin@example.com`. Create a specialty with `{"name":"Dermatology"}`, rename it using its returned ID, then delete it. Deleting specialty `1`, which a doctor uses, gives `409`. Add a doctor with `name`, `specialty_id`, a new `email`, and a `password`. Test their login through `POST /auth/login`. Block the new doctor with `{"is_active":false}`, check that the public doctor detail returns `404`, then unblock with `{"is_active":true}`. Call `GET /statistics` with the dates of the tested visits.
+5. Authorize as `admin@example.com`. Create a specialty with `{"name":"Demo Specialty"}`, rename it using its returned ID, then delete it. Deleting specialty `1`, which a doctor uses, gives `409`. Add a doctor with `name`, `specialty_id`, a new `email`, and a `password`. Test their login through `POST /auth/login`. Block the new doctor with `{"is_active":false}`, check that the public doctor detail returns `404`, then unblock with `{"is_active":true}`. Call `GET /statistics` with the dates of the tested visits.
 
 ## Business rules and architecture
 
