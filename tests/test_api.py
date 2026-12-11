@@ -22,7 +22,8 @@ from app.main import create_app
 from app.models import AccessToken, Appointment, Doctor, Schedule, Specialty, User
 from app.provision_nma_accounts import _write_credentials, provision_nma_accounts
 from app.security import create_access_token, hash_password
-from app.seed import seed_demo_data, seed_nma_data
+from app.seed import load_nma_staff, seed_demo_data, seed_nma_data
+from app.staff_credentials import NMA_ADMIN_EMAIL, NMA_ADMIN_NAME, import_staff_credentials
 
 
 PATIENT_ID = 1
@@ -391,6 +392,14 @@ class ClinicApiTests(unittest.TestCase):
             self.client.patch("/doctors/3", headers=admin, json={"is_active": False}), 200
         )
         self.expect(self.client.get("/doctors/3"), 404)
+        public_directory = self.expect(self.client.get("/doctors"), 200)
+        self.assertNotIn(DOCTOR_ID, {item["id"] for item in public_directory})
+        self.expect(self.client.get("/admin/doctors"), 401)
+        self.expect(self.client.get("/admin/doctors", headers=self.auth(PATIENT_ID)), 403)
+        admin_directory = self.expect(self.client.get("/admin/doctors", headers=admin), 200)
+        blocked_doctor = next(item for item in admin_directory if item["id"] == DOCTOR_ID)
+        self.assertFalse(blocked_doctor["is_active"])
+        self.assertNotIn("password_hash", blocked_doctor)
         self.expect(self.slots(), 404)
         self.expect(self.book(minute=30), 409)
         appointments = self.expect(
@@ -837,6 +846,100 @@ class ClinicApiTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 _write_credentials(destination, credentials)
             self.assertEqual(destination.read_bytes(), original)
+
+    def test_nma_staff_import_preserves_identity_across_email_swaps_and_replays(self):
+        roster_names = [name for name, _ in load_nma_staff()]
+        first_name, second_name, untouched_name = roster_names[:3]
+        first_email = "nma-import-first@example.com"
+        second_email = "nma-import-second@example.com"
+        previous_hash = hash_password("old-clinic-test-password")
+        with self.database.session_factory.begin() as session:
+            seed_nma_data(session, demo_password=DEMO_PASSWORD, include_visit=False)
+            first = session.scalar(select(User).where(User.name == first_name))
+            second = session.scalar(select(User).where(User.name == second_name))
+            untouched = session.scalar(select(User).where(User.name == untouched_name))
+            first_id, second_id, untouched_id = first.id, second.id, untouched.id
+            first.email, first.password_hash = second_email, previous_hash
+            second.email, second.password_hash = first_email, previous_hash
+            demo_admin_hash = session.get(User, ADMIN_ID).password_hash
+        booked = self.expect(self.book(doctor_id=first_id), 201)
+
+        admin_manifest = dumps([{
+            "name": NMA_ADMIN_NAME, "role": "admin", "email": NMA_ADMIN_EMAIL,
+            "password_hash": hash_password("new-test-administrator-password"),
+        }])
+        doctor_manifest = dumps([
+            {
+                "name": first_name.upper().replace(" ", "  "), "role": "doctor", "email": first_email,
+                "password_hash": hash_password("new-first-test-doctor-password"),
+            },
+            {
+                "name": second_name, "role": "doctor", "email": second_email,
+                "password_hash": hash_password("new-second-test-doctor-password"),
+            },
+        ])
+        with self.database.session_factory.begin() as session:
+            self.assertEqual(import_staff_credentials(session, admin_manifest, roster_names=roster_names), 1)
+            admin = session.scalar(select(User).where(User.email == NMA_ADMIN_EMAIL))
+            admin_id = admin.id
+            self.assertEqual(import_staff_credentials(session, admin_manifest, roster_names=roster_names), 1)
+            self.assertEqual(session.get(User, first_id).email, second_email)
+        with self.database.session_factory.begin() as session:
+            self.assertEqual(import_staff_credentials(session, doctor_manifest, roster_names=roster_names), 2)
+            self.assertEqual(import_staff_credentials(session, doctor_manifest, roster_names=roster_names), 2)
+
+        origin = {"Origin": "https://testserver"}
+        for user_id, email, password, role in (
+            (admin_id, NMA_ADMIN_EMAIL, "new-test-administrator-password", "admin"),
+            (first_id, first_email, "new-first-test-doctor-password", "doctor"),
+            (second_id, second_email, "new-second-test-doctor-password", "doctor"),
+        ):
+            with self.subTest(user_id=user_id), TestClient(self.app, base_url="https://testserver") as browser:
+                response = browser.post("/auth/session", headers=origin, json={"email": email, "password": password})
+                self.assertEqual(self.expect(response, 200)["role"], role)
+                self.assertEqual(self.expect(browser.get("/auth/me"), 200)["id"], user_id)
+        self.expect(self.client.post("/auth/login", json={
+            "email": first_email, "password": "old-clinic-test-password",
+        }), 401)
+
+        with self.database.session_factory() as session:
+            self.assertEqual(session.get(User, ADMIN_ID).password_hash, demo_admin_hash)
+            self.assertIsNone(session.get(User, untouched_id).email)
+            self.assertEqual(session.get(Appointment, booked["id"]).doctor_id, first_id)
+
+    def test_nma_staff_import_rejects_outside_accounts_and_malformed_records(self):
+        roster_names = [name for name, _ in load_nma_staff()]
+        first_name, second_name = roster_names[:2]
+        password_hash = hash_password("nma-import-regression-test-password")
+        first_record = {
+            "name": first_name, "role": "doctor", "email": "new-doctor@example.com",
+            "password_hash": password_hash,
+        }
+        outside_email = "occupied-doctor@example.com"
+        with self.database.session_factory.begin() as session:
+            seed_nma_data(session, demo_password=DEMO_PASSWORD, include_visit=False)
+            first_id = session.scalar(select(User.id).where(User.name == first_name))
+            second = session.scalar(select(User).where(User.name == second_name))
+            second_id = second.id
+            second.email, second.password_hash = outside_email, password_hash
+
+        for manifest, message in (
+            ([{**first_record, "email": outside_email.upper()}], "outside this import"),
+            ([first_record, {**first_record, "name": second_name, "email": "admin@example.com"}],
+             "outside this import"),
+            ([{**first_record, "name": "Fictional Outsider"}], "outside the packaged roster"),
+            ([{**first_record, "name": NMA_ADMIN_NAME, "role": "admin", "email": "admin@example.com"}],
+             "different administrator"),
+            ([{**first_record, "password_hash": password_hash + "\x00invalid"}], "valid Argon2id"),
+        ):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message) as raised:
+                with self.database.session_factory.begin() as session:
+                    import_staff_credentials(session, dumps(manifest), roster_names=roster_names)
+            self.assertNotIn(password_hash, str(raised.exception))
+
+        with self.database.session_factory() as session:
+            self.assertIsNone(session.get(User, first_id).email)
+            self.assertEqual(session.get(User, second_id).email, outside_email)
 
     def test_migration_downgrade_and_upgrade(self):
         self.migrate("base", downgrade=True)

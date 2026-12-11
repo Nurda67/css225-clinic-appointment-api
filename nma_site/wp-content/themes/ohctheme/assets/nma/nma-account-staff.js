@@ -275,13 +275,12 @@ function replacementForm(doctors, feedback, refreshOffers) {
     const original = el("select", { required: true });
     const replacement = el("select", { required: true });
     const date = el("input", { type: "date", min: clinicDate(), required: true });
-    const choices = () => [...doctors.values()].filter((doctor) => doctor.is_active);
 
     function showSubstitutes() {
         const previous = replacement.value;
         const primary = doctors.get(Number(original.value));
-        const suggested = primary ? choices().filter((doctor) =>
-            doctor.id !== primary.id && doctor.specialty_id === primary.specialty_id
+        const suggested = primary ? [...doctors.values()].filter((doctor) =>
+            doctor.is_active && doctor.id !== primary.id && doctor.specialty_id === primary.specialty_id
         ) : [];
         replacement.replaceChildren(
             option("", suggested.length || !primary ? "Choose a substitute" : "No substitute with this specialty"),
@@ -292,11 +291,13 @@ function replacementForm(doctors, feedback, refreshOffers) {
 
     function updateChoices() {
         const lastDoctor = original.value;
-        const activeDoctors = choices();
         original.replaceChildren(option("", "Choose the scheduled doctor"),
-            ...activeDoctors.map((doctor) => option(doctor.id, doctor.name + " · " + doctor.specialty_name))
+            ...Array.from(doctors.values(), (doctor) => {
+                const label = doctor.name + " · " + doctor.specialty_name;
+                return option(doctor.id, doctor.is_active ? label : label + " · Blocked");
+            })
         );
-        if (activeDoctors.some((doctor) => String(doctor.id) === lastDoctor)) original.value = lastDoctor;
+        if (doctors.has(Number(lastDoctor))) original.value = lastDoctor;
         showSubstitutes();
     }
 
@@ -357,7 +358,7 @@ export async function renderAdmin(root) {
     let originalDoctors;
     const doctorDirectory = () => {
         if (!originalDoctors) {
-            originalDoctors = api("/doctors").then((items) => {
+            originalDoctors = api("/admin/doctors").then((items) => {
                 for (const doctor of items) doctors.set(doctor.id, doctor);
             }).catch((error) => {
                 originalDoctors = undefined;

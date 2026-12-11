@@ -42,7 +42,11 @@ def delete_specialty(session: Session, specialty_id: int) -> None:
 
 
 def list_doctors(
-    session: Session, specialty_id: int | None, q: str | None
+    session: Session,
+    specialty_id: int | None = None,
+    q: str | None = None,
+    *,
+    include_inactive: bool = False,
 ) -> list[dict[str, object]]:
     query = (
         select(
@@ -54,9 +58,10 @@ def list_doctors(
         )
         .join(Doctor.user)
         .join(Doctor.specialty)
-        .where(Doctor.is_active.is_(True))
         .order_by(func.lower(User.name), Doctor.id)
     )
+    if not include_inactive:
+        query = query.where(Doctor.is_active.is_(True))
     if specialty_id is not None:
         _get_specialty(session, specialty_id)
         query = query.where(Doctor.specialty_id == specialty_id)

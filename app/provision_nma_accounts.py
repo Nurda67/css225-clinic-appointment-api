@@ -18,6 +18,7 @@ from app.models import User
 from app.schemas import AccountEmail
 from app.seed import CLINIC_SEED_LOCK, load_nma_staff, seed_nma_staff
 from app.services.accounts import create_user, find_user_by_email, set_user_credentials
+from app.staff_credentials import normalize_staff_name
 
 
 @dataclass(frozen=True)
@@ -36,10 +37,10 @@ def provision_nma_accounts(
     staff = load_nma_staff()
     seed_nma_staff(session, staff)
 
-    names = {name.casefold() for name, _ in staff}
+    names = {normalize_staff_name(name) for name, _ in staff}
     doctors = [
         user for user in session.scalars(select(User).join(User.doctor).order_by(User.id))
-        if user.name.casefold() in names
+        if normalize_staff_name(user.name) in names
     ]
     if len(doctors) != len(names) or any(doctor.role != Role.DOCTOR for doctor in doctors):
         raise DomainError(409, "ambiguous_nma_staff", "Check the existing NMA doctor profiles.")

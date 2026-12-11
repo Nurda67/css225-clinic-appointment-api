@@ -14,6 +14,7 @@ from app.errors import DomainError
 from app.models import Appointment, Doctor, Schedule, Specialty, User
 from app.nma_site import SITE_DIR
 from app.services.accounts import set_user_credentials
+from app.staff_credentials import import_staff_credentials, normalize_staff_name
 
 
 CLINIC_SEED_LOCK = text("SELECT pg_advisory_xact_lock(225006)")
@@ -93,12 +94,15 @@ def load_nma_staff() -> list[tuple[str, str]]:
 
 def seed_nma_staff(session: Session, staff: list[tuple[str, str]]) -> None:
     """Add missing staff profiles without changing existing doctors."""
-    doctors = {name.casefold() for name in session.scalars(select(User.name).join(User.doctor))}
+    doctors = {
+        normalize_staff_name(name) for name in session.scalars(select(User.name).join(User.doctor))
+    }
     specialties = {
         specialty.name.casefold(): specialty for specialty in session.scalars(select(Specialty))
     }
     for name, specialty_name in staff:
-        if name.casefold() in doctors:
+        normalized_name = normalize_staff_name(name)
+        if normalized_name in doctors:
             continue
         specialty = specialties.get(specialty_name.casefold())
         if specialty is None:
@@ -109,7 +113,7 @@ def seed_nma_staff(session: Session, staff: list[tuple[str, str]]) -> None:
             specialty=specialty,
             schedules=demo_schedule(),
         ))
-        doctors.add(name.casefold())
+        doctors.add(normalized_name)
     session.flush()
 
 
@@ -126,6 +130,7 @@ def main() -> None:
     demo_password = getenv("DEMO_PASSWORD") or prompt_for_password()
     if not 8 <= len(demo_password) <= 128:
         raise SystemExit("Set DEMO_PASSWORD to a password with 8 to 128 characters.")
+    staff_credentials_payload = getenv("NMA_STAFF_CREDENTIALS_IMPORT")
 
     try:
         database = Database(get_database_url())
@@ -134,11 +139,18 @@ def main() -> None:
     try:
         with database.session_factory.begin() as session:
             seed_nma_data(session, demo_password=demo_password)
+            if staff_credentials_payload:
+                imported = import_staff_credentials(
+                    session, staff_credentials_payload,
+                    roster_names=[name for name, _ in load_nma_staff()],
+                )
+        if staff_credentials_payload:
+            print(f"NMA credentials applied for {imported} staff accounts.")
         print("NMA staff directory, demo schedules and fictional sign-in accounts are ready.")
     except (DomainError, ValueError) as error:
         raise SystemExit(str(error)) from None
     except IntegrityError:
-        raise SystemExit("Demo credentials conflict with existing data.") from None
+        raise SystemExit("Seeded credentials conflict with existing data.") from None
     except OperationalError:
         raise SystemExit("Could not connect to the clinic database.") from None
     finally:

@@ -83,6 +83,17 @@ def list_doctors(
 
 
 @router.get(
+    "/admin/doctors",
+    tags=["Administration"],
+    response_model=list[DoctorView],
+    responses=error_responses(401, 403),
+)
+def list_admin_doctors(session: DatabaseSession, _admin: AdminUser) -> list[dict[str, object]]:
+    """List all doctors, including those blocked from new bookings."""
+    return directory.list_doctors(session, include_inactive=True)
+
+
+@router.get(
     "/doctors/{doctor_id}",
     tags=["Directory"],
     response_model=DoctorView,
